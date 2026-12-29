@@ -10,6 +10,6 @@
 hazelbean_dev        jandrewjohnson/hazelbean_dev        develop                                255ec64b26f7d0d1a569ec6a475a563755291c3c  public
 seals_dev            jandrewjohnson/seals                fix/project-aoi-column-20261228        c007e65ee3723d1ea5ef2ce6bf6a05f20adca5c1  public
 gtappy_dev           jandrewjohnson/gtappy_dev           fix/sl4-mixed-shock-decoding           e0b8e69a60d22fbba452ec9214100a55b64cc4c5  private
-global_invest_dev    NatCapTEEMs/global_invest_dev       fix/ngfs-repro-interpolation-20261102  325df68485057eae9156ed76472875b2081852d1  public
-gtap_invest_dev      jandrewjohnson/gtap_invest_dev      fix/chain-job-completion               ef291b9b09a5e48883f4f3d0fd6249baacd9870d  private
+global_invest_dev    NatCapTEEMs/global_invest_dev       fix/erosion-damage-coefficient         1aadd8fdda45563a8ff2d3df43c4936b959dda7a  public
+gtap_invest_dev      jandrewjohnson/gtap_invest_dev      fix/erosion-damage-coefficient         24f94bac925f2908fd435c0f1e2112210f1f225a  private
 gtap_invest_viz      jandrewjohnson/gtap_invest_viz      fix/clean-es-reporting-20261110        897fe1d2328dc73d2a26460190c596d3936e2cc3  private

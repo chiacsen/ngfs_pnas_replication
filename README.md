@@ -40,8 +40,8 @@ means starting with no existing project outputs, not without external data.
   | hazelbean_dev | `255ec64b26f7d0d1a569ec6a475a563755291c3c` | CC BY-NC-SA 4.0 |
   | seals_dev | `c007e65ee3723d1ea5ef2ce6bf6a05f20adca5c1` | MIT |
   | gtappy_dev | `e0b8e69a60d22fbba452ec9214100a55b64cc4c5` | CC BY-NC-SA 4.0, contributor licence agreement |
-  | global_invest_dev | `325df68485057eae9156ed76472875b2081852d1` | MIT |
-  | gtap_invest_dev | `ef291b9b09a5e48883f4f3d0fd6249baacd9870d` | CC BY-NC-SA 4.0, contributor licence agreement |
+  | global_invest_dev | `1aadd8fdda45563a8ff2d3df43c4936b959dda7a` | MIT |
+  | gtap_invest_dev | `24f94bac925f2908fd435c0f1e2112210f1f225a` | CC BY-NC-SA 4.0, contributor licence agreement |
   | gtap_invest_viz | `897fe1d2328dc73d2a26460190c596d3936e2cc3` | no licence file in the pinned tree |
 
   The pinned libraries check that every year of a separately scheduled policy chain has completed, and read mixed

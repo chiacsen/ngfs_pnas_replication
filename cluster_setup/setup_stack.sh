@@ -68,9 +68,10 @@ PROJECT=$DERIVED_PROJECT
 
 [ -f "$LOCK" ] || die "missing $LOCK beside setup_stack.sh"
 
-# Validate REPOSITORIES.lock: exactly the six pinned shared libraries, each with a full 40-char commit.
-"$HELPER_PYTHON" - "$LOCK" <<'LOCKCHECK' || die "$LOCK is malformed (above). Nothing was changed."
-import re, sys
+# Validate REPOSITORIES.lock: exactly the six pinned shared libraries, each with a full 40-char commit, and each
+# row naming the same repository, branch and commit as ngfs_pnas_lock.csv, which the run itself checks at startup.
+"$HELPER_PYTHON" - "$LOCK" "$PACKAGE_ROOT/ngfs_pnas_lock.csv" <<'LOCKCHECK' || die "$LOCK is malformed or disagrees with ngfs_pnas_lock.csv (above). Nothing was changed."
+import csv, re, sys
 expected = {
     'hazelbean_dev',
     'seals_dev',
@@ -100,12 +101,31 @@ if len(seen) != len(set(seen)):
     problems.append('duplicate repository rows in REPOSITORIES.lock')
 if set(seen) != expected:
     problems.append('expected repositories %s, got %s' % (sorted(expected), sorted(seen)))
+rows = {}
+for line in open(sys.argv[1], encoding='utf-8'):
+    fields = line.split()
+    if len(fields) == 5 and not fields[0].startswith('#'):
+        rows[fields[0]] = fields
+with open(sys.argv[2], encoding='utf-8', newline='') as handle:
+    locked = [row for row in csv.DictReader(handle) if row['kind'] == 'repository']
+locked_names = [row['name'] for row in locked]
+if len(locked_names) != len(set(locked_names)) or set(locked_names) != expected:
+    problems.append('ngfs_pnas_lock.csv must have one repository row for each of %s, got %s'
+                    % (sorted(expected), sorted(locked_names)))
+for row in locked:
+    mine = rows.get(row['name'])
+    if mine is None:
+        continue
+    for label, here, there in (('repository', mine[1], row['source']), ('branch', mine[2], row['branch']),
+                               ('commit', mine[3], row['commit'])):
+        if here != there:
+            problems.append('%s: %s is %s here but %s in ngfs_pnas_lock.csv' % (row['name'], label, here, there))
 if problems:
     sys.exit('; '.join(problems))
 LOCKCHECK
 
 if [ "$CHECK_LOCK_ONLY" = 1 ]; then
-  echo "OK: $LOCK pins the six shared libraries with 40-character commits"
+  echo "OK: $LOCK pins the six shared libraries with 40-character commits, matching ngfs_pnas_lock.csv"
   exit 0
 fi
 
