@@ -10,6 +10,10 @@ result here is accepted yet, and the bundled `supplied` tables remain the earlie
 library commits are not yet on a public remote, so a public clone cannot retrieve them yet, and the full model cannot
 be set up from public sources alone.
 
+The modelling assumptions, the parameters that change during a run, and the open sensitivity questions are in
+[docs/assumptions_and_sensitivity.md](docs/assumptions_and_sensitivity.md). No structural sensitivity case there has
+been run.
+
 ## Two ways to run
 
 - **Supplied tables** (`run_paper_figures.py`, `run_paper_tables.py`): draws the figures and tables from the tables
@@ -218,3 +222,4 @@ directory with outputs but no manifest is refused as incomplete.
 | `input_template/` | Scenario, ES stress, parameter, output and figure definitions, and the machine settings template. |
 | `paper_figures/`, `paper_tables/` | The supplied tables and images, with their inventories and provenance. |
 | `cluster_setup/`, `docs/setup.md` | Staging the pinned stack, the Wine prefix and the data checks on a cluster. |
+| `docs/assumptions_and_sensitivity.md` | Assumptions, effective parameters and proposed (unrun) sensitivity cases. |
