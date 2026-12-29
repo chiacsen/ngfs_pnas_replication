@@ -168,6 +168,15 @@ if [ "$SKIP_RUNTIME_CHECKS" != 1 ]; then
   EXE="$BASE_DATA/gtappy/cge_releases/gtapv7-aez-rd/mod/gtapv7-aez-rd.exe"
   [ -r "$EXE" ] && [ -s "$EXE" ] || die "missing or empty GEMPACK executable: $EXE"
   [ -r "$WINE_IMAGE" ] && [ -s "$WINE_IMAGE" ] || die "missing Wine container: $WINE_IMAGE (set GTAP_SC_WINE_SIF)"
+  # Only the tested image: the same SHA-256 that provision_wine_prefix.py builds the prefix with.
+  "$HELPER_PYTHON" - "$TOOLS" "$WINE_IMAGE" <<'SIFCHECK' || die "$WINE_IMAGE is not the tested Wine container (above). Nothing was changed."
+import sys
+sys.path.insert(0, sys.argv[1])
+from provision_wine_prefix import SIF_SHA256, sha256_of
+found = sha256_of(sys.argv[2])
+if found != SIF_SHA256:
+    sys.exit('SHA-256 is %s, expected %s' % (found, SIF_SHA256))
+SIFCHECK
   LICENCE="$SCRATCH/wineprefix/drive_c/GP/licen.gem"
   [ -r "$LICENCE" ] && [ -s "$LICENCE" ] || die "missing GEMPACK licence in Wine prefix: $LICENCE"
 fi

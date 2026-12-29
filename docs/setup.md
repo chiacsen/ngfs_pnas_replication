@@ -70,8 +70,15 @@ This repository contains no source data, binaries, licences, or credentials.
    Running the supplied precompiled executable needs no Fortran compiler (see the
    [GEMPACK manual](https://www.copsmodels.com/gpmanual.htm), sections 1.6.5 to 1.6.6).
 3. **Tested Wine container** (`wine.sif`, SHA-256
-   `a2b160c76195140ebc47482eb33bb104fc4f2b25949b6f820c888996a7892301`, `wine-11.0`). No immutable
-   public URL for this image has been identified.
+   `a2b160c76195140ebc47482eb33bb104fc4f2b25949b6f820c888996a7892301`, 814,735,360 bytes, `wine-11.0`).
+   Its recorded build recipe is only `bootstrap: docker` / `from: tobix/wine:stable`, so the build added no
+   project files or commands; what the upstream image itself contains has not been inventoried here. Its labels record an Apptainer 1.5.0 build on
+   14 August 2026 of the upstream `webcomics/wine-docker` image (revision
+   `e478c98575292cfd0f6655a9fb2ace8757236e5f`, base `sha256:cb052df8a0ec3e697f6a9631de391bf67cc1749a9c536b59b1e4167d6bf71150`).
+   The `stable` tag moves and a rebuild is not byte-identical, so building your own from that tag gives a
+   different SHA-256, which `provision_wine_prefix.py` and `setup_stack.sh` refuse: you need a copy of this
+   exact file. No immutable public delivery route for it exists yet, and the redistribution terms of its
+   contents have not been assessed here.
 4. **PIK MAgPIE NGFS land-use projections**, delivered for project use under provider terms.
 5. **May 2024 EarthStat crop harvested-area and climate-yield delivery** (`BASE_DATA/crops/earthstat/`),
    obtained as a project delivery with no public download route recorded.
@@ -130,7 +137,10 @@ default `python3`).
      --scratch "$SCRATCH"
    ```
    This verifies the `wine.sif` SHA-256, builds `$SCRATCH/wineprefix`, and copies your licence
-   owner-only (`0600`) to `$SCRATCH/wineprefix/drive_c/GP/licen.gem`.
+   owner-only (`0600`) to `$SCRATCH/wineprefix/drive_c/GP/licen.gem`. The licence is the only GEMPACK
+   file the prefix needs: the solve runs the precompiled model executable from your own
+   `BASE_DATA/gtappy/cge_releases/gtapv7-aez-rd/mod/`. `setup_stack.sh` later refuses an image whose
+   SHA-256 differs.
 
 2. **Verify the partial external input manifest** (no model imports required):
    ```bash
@@ -265,3 +275,5 @@ Intentionally excluded:
    licence entries; runtime inputs resolved inside tasks are not exhaustively inventoried.
 5. **Wine prefix execution:** `provision_wine_prefix.py` checks structure only; network independence
    of the build, GEMPACK licence validity, and numerical equivalence of solves require a solve check.
+   No run of `provision_wine_prefix.py` itself on the cluster is recorded yet: the recorded solves used a
+   prefix built earlier by the same command.
