@@ -44,9 +44,9 @@ run through the ES models like any pathway.
 Yield-type land shocks (climate crop yield and erosion) are scaled by the inverse of land's share of primary-factor
 payments (`p.land_share_basis = 'primary_factor'`), so that they act on output rather than only on land. The share is
 taken from the base year and held fixed, floored at 0.05 (`p.land_share_floor`), and the scaled level is bounded to
-[-50 %, +100 %] (`p.land_shock_cap`). Crops aggregate to sectors by harvested area. The choice between primary-factor
-and total-cost payments (`'total_cost'` is also supported) is open: the scaling is a first-order approximation with
-no CES calibration, and its effect on results has not been measured.
+[-50 %, +100 %] (`p.land_shock_cap`). Crops aggregate to sectors by harvested area. Primary-factor payments are the chosen
+basis; total-cost payments (`'total_cost'`) are a supported alternative whose effect on these results has not been
+measured. The scaling is a first-order approximation with no CES calibration.
 
 `afeall` is fed as year-on-year factors (`afeall_feed_mode = 'annual_relative_factor'`), because each year chains
 from the previous solution: `c(t) = 100 * ((1 + g(t)/100) / (1 + g(t-1)/100) - 1)` for a cumulative level `g` that is
