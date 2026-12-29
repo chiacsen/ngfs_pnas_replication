@@ -80,6 +80,8 @@ A settings file whose keys differ from its template is refused.
 python run_ngfs_pnas.py
 ```
 
+Run it on a compute node inside a cluster allocation, not on a login node: see [setup step 5](docs/setup.md).
+
 It first refuses unpinned library code, a changed locked file and any configuration but the global production one,
 then stages the reviewed definitions from `input_template/` into `<project>/input/`. `build_task_tree` in
 `run_ngfs_pnas.py` lists every task. In order:

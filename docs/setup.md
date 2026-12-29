@@ -154,7 +154,7 @@ default `python3`).
    - `setup_stack.sh` writes `$NGFS_STACK_ROOT/ngfs_env.sh` (the environment only), configures the
      project (`<project>/input/ngfs_pnas_parameters.csv` and `ngfs_pnas_machine_parameters.csv` from
      `input_template/`), and writes `$NGFS_STACK_ROOT/STAGED_OK`. It refuses a `PROJECT` other than the
-     run file's own. It never submits Slurm jobs. Then run `python run_ngfs_pnas.py`.
+     run file's own. It never submits Slurm jobs. Then run the model as step 5 describes.
 
 4. **Configure machine keys directly** (optional, before or without `setup_stack.sh`):
    ```bash
@@ -164,6 +164,38 @@ default `python3`).
      --set sc_env_dir="$ENV_DIR" --set sc_proj_data="$ENV_DIR/share/proj" \
      --set sc_base_data_dir="$BASE_DATA"
    ```
+
+5. **Run the full model inside a cluster allocation, not on a login node.** SEALS, the ES service
+   models and the raster steps run in the Python process that starts `run_ngfs_pnas.py`, so that
+   process must run on a compute node. Inside a Slurm allocation (`SLURM_JOB_ID` set), the GTAP solves
+   also run in that job (`gtappy_utils.solve_gtap_cmf`). Source the staged environment and call the
+   unchanged run file, for example:
+   ```bash
+   : "${NGFS_JOB_ACCOUNT:?}" "${NGFS_JOB_PARTITION:?}" "${NGFS_JOB_CPUS:?}" "${NGFS_JOB_MEM:?}" \
+     "${NGFS_JOB_TIME:?}" "${NGFS_REPO:?}" "${NGFS_STACK_ROOT:?}"
+   export NGFS_REPO NGFS_STACK_ROOT
+   sbatch --export=ALL --account="$NGFS_JOB_ACCOUNT" --partition="$NGFS_JOB_PARTITION" --nodes=1 \
+     --ntasks=1 --cpus-per-task="$NGFS_JOB_CPUS" --mem="$NGFS_JOB_MEM" --time="$NGFS_JOB_TIME" <<'EOF'
+   #!/usr/bin/env bash
+   set -e
+   source "$NGFS_STACK_ROOT/ngfs_env.sh"
+   cd "$NGFS_REPO"
+   exec python run_ngfs_pnas.py
+   EOF
+   ```
+   Every value is yours to supply, and nothing is submitted if one is unset. The job script runs under
+   Bash, because `ngfs_env.sh` installs the micromamba Bash hook, and it reads both paths from the
+   exported environment when the job starts, so paths with spaces or quotes need no escaping.
+   Resources are site-specific: no full global run has completed through this package, so no measured
+   memory or walltime is available, and stage allocations used so far are requests, not measured use.
+   - **Chain jobs.** When the allocation has `sbatch` on `PATH` and the project's `sc_env_dir` (or
+     `GTAP_SC_ENV_DIR`) names the environment, the policy chains are submitted as separate Slurm jobs
+     from inside the allocation (`gtap_invest_tasks.can_fan_out_chains`), using the `sc_slurm_*`
+     settings in `<project>/input/ngfs_pnas_parameters.csv`. `setup_stack.sh` writes `sc_env_dir`, so
+     this is the default. Both must be blank for the chains to solve one after another in the job.
+   - **Exercised so far:** only the in-job path, with the project's `sc_env_dir` blank and
+     `GTAP_SC_ENV_DIR` unset, in the Current Policies climate-pass solves. The default multi-chain
+     execution with separate chain jobs has not been validated.
 
 ---
 
