@@ -177,7 +177,14 @@ def configure_es_shocks(p):
         'timber_provision': 'shock_pct_v3',
     }
     p.erosion_method = 'damage_area'
-    p.es_shock_accounting_by_service = {'erosion': 'damage_area_8pct_v1',
+    # The erosion damage coefficient: the reference 0.08 unless a variant's caller sets p.erosion_damage_alpha before
+    # run_project. Its accounting label comes from the library, so the export refuses tables made with another one.
+    from global_invest.erosion.erosion_damage_pipeline import DEFAULT_ALPHA, damage_accounting
+    alpha = float(getattr(p, 'erosion_damage_alpha', DEFAULT_ALPHA))
+    if not 0 <= alpha <= 1:
+        raise ValueError('erosion_damage_alpha must be a fraction in [0, 1], got %r' % alpha)
+    p.erosion_damage_alpha = alpha
+    p.es_shock_accounting_by_service = {'erosion': damage_accounting(alpha),
                                         'pollination': 'retained_value_v1',
                                         'timber_provision': 'aboveground_carbon_summed_v1'}
     p.pollination_value_accounting = 'retained_value_v1'
@@ -312,7 +319,8 @@ def run_project(p):
     # Refuse to resume onto ES outputs or solutions computed from other scenario or stress definitions.
     from ngfs_pnas_helpers import guard_run_definitions
     guard_run_definitions(os.path.dirname(os.path.abspath(__file__)), p.project_dir,
-                          getattr(p, 'scenario_definitions_filename', None), getattr(p, 'economic_scenarios_source_path', None))
+                          getattr(p, 'scenario_definitions_filename', None), getattr(p, 'economic_scenarios_source_path', None),
+                          erosion_damage_alpha=p.erosion_damage_alpha)
 
     p.build_task_tree(p)
     apply_task_selection(p)
@@ -376,14 +384,17 @@ def configure_production_caller(p):
     return p
 
 
-def create_project():
+def create_project(project_name=ngfs_pnas_helpers.PROJECT_NAME):
     """Construct the production project from this machine's settings, without running tasks.
+
+    A variant passes its own project_name, so its outputs live in a separate project directory.
 
     Refuses, before anything is written beyond the seeded settings file: library code not at the locked pins or
     with tracked edits, a changed locked project file, an input/ definition that differs from its reviewed copy,
     and any configuration but the global production one (ngfs_pnas_helpers).
     """
-    project_dir, settings = ngfs_pnas_helpers.require_pinned_stack(required=('stack_root', 'base_data_dir'))
+    project_dir, settings = ngfs_pnas_helpers.require_pinned_stack(project_name=project_name,
+                                                                   required=('stack_root', 'base_data_dir'))
     code_dir = ngfs_pnas_helpers.PACKAGE_DIR
     ngfs_pnas_helpers.stage_project_definitions(project_dir)
     ngfs_pnas_helpers.require_global_definitions(code_dir, project_dir)

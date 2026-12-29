@@ -1054,9 +1054,10 @@ DEFINITION_DEPENDENT_OUTPUTS = ('es_shocks', 'es_shock_export', 'combined_afeall
                                 'annual_afeall_inputs_just_es', 'annual_afeall_inputs_just_es_clean', 'gtap_runs')
 
 
-def _definitions_fingerprint(code_dir, project_dir):
+def _definitions_fingerprint(code_dir, project_dir, erosion_damage_alpha=0.08):
     """SHA-256 of the AUTHORITATIVE full definitions: the scenarios file the project's run_scope
-    selects and the ES stress specifications, each the project input/ copy first."""
+    selects and the ES stress specifications, each the project input/ copy first. A non-reference erosion
+    damage coefficient is recorded too; the reference 0.08 adds nothing, so existing records stay valid."""
     import hashlib
     files = {'scenarios': resolve_scenarios_csv(code_dir, project_dir),
              'es_stress_specs': resolve_es_stress_specs_csv(code_dir, project_dir)}
@@ -1064,6 +1065,9 @@ def _definitions_fingerprint(code_dir, project_dir):
     for name, path in files.items():
         with open(path, 'rb') as handle:
             fingerprint[name] = dict(path=path, sha256=hashlib.sha256(handle.read()).hexdigest())
+    if float(erosion_damage_alpha) != 0.08:
+        value = repr(float(erosion_damage_alpha))
+        fingerprint['erosion_damage_alpha'] = dict(value=value, sha256=hashlib.sha256(value.encode()).hexdigest())
     return fingerprint
 
 
@@ -1097,7 +1101,8 @@ def _check_caller_scenarios(code_dir, project_dir, scenario_definitions_filename
         raise SystemExit('REFUSING: %s holds %d row(s) that are not rows of %s' % (scenario_definitions_filename, len(stray), authoritative))
 
 
-def guard_run_definitions(code_dir, project_dir, scenario_definitions_filename=None, source_path=None):
+def guard_run_definitions(code_dir, project_dir, scenario_definitions_filename=None, source_path=None,
+                          erosion_damage_alpha=0.08):
     """Refuse to reuse ES outputs or solutions computed from other definitions. Returns the record.
 
     The library reuses an existing level afeall CSV, and gtappy an existing solution, whatever
@@ -1115,11 +1120,13 @@ def guard_run_definitions(code_dir, project_dir, scenario_definitions_filename=N
     import json
     import tempfile
     _check_caller_scenarios(code_dir, project_dir, scenario_definitions_filename, source_path)
-    current = _definitions_fingerprint(code_dir, project_dir)
+    current = _definitions_fingerprint(code_dir, project_dir, erosion_damage_alpha)
     record_path = os.path.join(project_dir, 'intermediate', DEFINITIONS_RECORD)
 
     def compare(recorded):
-        changed = [name for name in current if recorded.get('definitions', {}).get(name, {}).get('sha256') != current[name]['sha256']]
+        names = sorted(set(current) | set(recorded.get('definitions', {})))
+        changed = [name for name in names if recorded.get('definitions', {}).get(name, {}).get('sha256')
+                   != current.get(name, {}).get('sha256')]
         if changed:
             raise SystemExit('REFUSING: the %s changed since this project computed its ES outputs and solutions '
                              '(recorded in %s). They would be reused under the new definitions. Use a new project.'

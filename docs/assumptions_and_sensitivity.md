@@ -151,16 +151,17 @@ None of the cases below has been run. Each row is a design, not a result.
 | Land allocation | Optional `ETL1` for `ETRAEL1` | Source shows the optional read | Proposed only after verifying the header is read; a full test also needs land demand and maps to respond |
 | Capital accumulation | `RFLX` | None | Proposed: targeted lower and higher values, with a closure check |
 | Land-shock share basis | `p.land_share_basis` | Both bases implemented | Proposed: total-cost against primary-factor |
-| Erosion damage | 0.08 coefficient, 11 t/ha/yr threshold | Fixed in library code | Proposed: two coefficient cases around 0.08 (see below) |
+| Erosion damage | 0.08 coefficient, 11 t/ha/yr threshold | Coefficient: optional caller setting; threshold fixed in library code | Proposed: two coefficient cases around 0.08 (see below) |
 | ES provision stress | ES10/20/30 retained shares | Scenario stress cases | Already a stress case; not a parameter sensitivity |
 
-The erosion coefficient is the narrowest of these cases. The 0.08 is fixed in the pinned library, not a run setting
-(`erosion_damage.productivity_level` and `annual_damage_change` default to it, and the erosion task records it in its
-signature). For fixed severe and valid cropland areas, the unscaled damage level is linear in the coefficient; that
-says nothing about how the scaled, annually converted shocks or GDP respond, which are model outcomes. A coefficient
-case needs the erosion levels, their export and caps, the combined and annual shocks, both ES chains, and the
-extracted results recomputed. Inputs that the coefficient does not touch (the other services, the maps, the baseline
-and the climate pass) can be reused once verified unchanged.
+The erosion coefficient is the narrowest of these cases. The 0.08 is the default of an optional caller setting,
+`p.erosion_damage_alpha`, which a variant sets on `p` before `run_project`, in a project of its own
+(`create_project(project_name=...)`). The erosion task records it in its signature and labels a non-default table, so
+the export and the resume check refuse a mismatch. For fixed severe and valid cropland areas, the unscaled damage
+level is linear in the coefficient; that says nothing about how the scaled, annually converted shocks or GDP respond,
+which are model outcomes. A coefficient case needs the erosion levels, their export and caps, the combined and annual
+shocks, both ES chains, and the extracted results recomputed. Inputs that the coefficient does not touch (the other
+services, the maps, the baseline and the climate pass) can be reused once verified unchanged.
 
 The other cases are larger. A different `YDET` changes the model's calibration, so the baseline, the climate pass,
 the maps and every ES pass need recomputing. The land-share basis changes the scaled climate crop-yield and erosion
