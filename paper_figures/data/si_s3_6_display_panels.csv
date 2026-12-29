@@ -1,0 +1,5 @@
+panel_id,panel_key,panel_name,west,south,east,north,display_rows,display_cols,differing_display_cells,terrestrial_display_cells
+1,panel_1,overview,-180,-60,180,85,1740,4320,43610,2152969
+2,panel_2,Brazil region,-58.0,-29.5,-46.0,-18.5,1467,1600,241928,2072722
+3,panel_3,Central & East Africa,18.75,-6.0,30.75,5.0,1467,1600,315939,2301456
+4,panel_4,Indonesia & Malaysia,99.75,-7.75,111.75,3.25,1467,1600,274206,875488

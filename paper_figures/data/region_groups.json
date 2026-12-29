@@ -1,0 +1,144 @@
+{
+  "INCOME_GROUPS": {
+    "Low income": [
+      "ETH",
+      "UGA",
+      "TZA",
+      "COD",
+      "NPL",
+      "BGD"
+    ],
+    "Lower middle income": [
+      "IND",
+      "PAK",
+      "VNM",
+      "PHL",
+      "IDN",
+      "NGA",
+      "KEN",
+      "HND",
+      "BOL",
+      "XSA",
+      "XCA",
+      "XESF",
+      "XWCF"
+    ],
+    "Upper middle income": [
+      "CHN",
+      "BRA",
+      "MEX",
+      "COL",
+      "PER",
+      "THA",
+      "MYS",
+      "ZAF",
+      "ARG",
+      "TUR",
+      "RUS",
+      "CRI",
+      "BWA",
+      "NAM",
+      "GAB",
+      "MNG",
+      "CHL",
+      "XER",
+      "XSMC",
+      "XSE",
+      "XWS"
+    ],
+    "High income": [
+      "USA",
+      "CAN",
+      "EUR",
+      "GBR",
+      "JPN",
+      "KOR",
+      "ANZ",
+      "NOR",
+      "XEF",
+      "MENA",
+      "XTW"
+    ]
+  },
+  "INCOME_GROUP_COLORS": {
+    "Low income": "#d62728",
+    "Lower middle income": "#ff7f0e",
+    "Upper middle income": "#2ca02c",
+    "High income": "#1f77b4"
+  },
+  "GEOGRAPHIC_REGIONS": {
+    "North America": [
+      "USA",
+      "CAN"
+    ],
+    "Latin America & Caribbean": [
+      "ARG",
+      "BRA",
+      "CHL",
+      "COL",
+      "CRI",
+      "HND",
+      "MEX",
+      "PER",
+      "XSMC"
+    ],
+    "Europe & Central Asia": [
+      "EUR",
+      "GBR",
+      "NOR",
+      "XEF",
+      "XER",
+      "RUS",
+      "TUR",
+      "XCA"
+    ],
+    "Middle East & North Africa": [
+      "MENA",
+      "XWS"
+    ],
+    "Sub-Saharan Africa": [
+      "ETH",
+      "KEN",
+      "NGA",
+      "TZA",
+      "UGA",
+      "ZAF",
+      "BWA",
+      "NAM",
+      "COD",
+      "GAB",
+      "XWCF",
+      "XESF"
+    ],
+    "South Asia": [
+      "IND",
+      "BGD",
+      "PAK",
+      "NPL",
+      "XSA"
+    ],
+    "East Asia & Pacific": [
+      "CHN",
+      "JPN",
+      "KOR",
+      "MNG",
+      "IDN",
+      "MYS",
+      "PHL",
+      "THA",
+      "VNM",
+      "XSE",
+      "ANZ",
+      "XTW"
+    ]
+  },
+  "GEO_REGION_COLORS": {
+    "North America": "#1f77b4",
+    "Latin America & Caribbean": "#ff7f0e",
+    "Europe & Central Asia": "#2ca02c",
+    "Middle East & North Africa": "#d62728",
+    "Sub-Saharan Africa": "#9467bd",
+    "South Asia": "#8c564b",
+    "East Asia & Pacific": "#e377c2"
+  }
+}

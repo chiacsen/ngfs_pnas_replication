@@ -1,0 +1,217 @@
+# Setup and External Data Requirements
+
+This document describes how to stage the six pinned shared libraries, environment, and external
+data the NGFS-PNAS project needs, without relying on the old `ngfs_pnas` checkout.
+
+**Attribution.** The files in `cluster_setup/` are derived from `ngfs_pnas` at commit
+`727af0a3ef12e5431fedd32226bc7cdeb24c50f8` (MIT licence, copyright (c) 2026 Justin Johnson) and
+adapted to this self-contained package. `environment.lock.txt` and `expected_inputs.csv`
+are carried verbatim from `727af0a`.
+
+**Status: public development candidate, not yet verified end to end.**
+- Several locked commits in `cluster_setup/REPOSITORIES.lock` and `ngfs_pnas_lock.csv` exist only
+  as local candidates and have not yet been published to public GitHub remotes. A fresh remote clone
+  cannot retrieve unpublished commits yet.
+- Full clone-to-results reproduction has not been verified.
+- Safety of deleting the old `ngfs_pnas` project directory is not claimed until independent
+  absence checks confirm all runtime and test paths succeed without it.
+
+---
+
+## 1. Required Directory Layout
+
+| Variable | Purpose | Notes |
+|---|---|---|
+| `NGFS_STACK_ROOT` (setup only) | Tree holding the six pinned shared libraries | Must use the exact `stack_path` layout below; recorded as `stack_root` in the project's settings file |
+| `BASE_DATA` (setup only) | Shared geospatial, crop, land, and GTAP data tree | External to Git; read-only; recorded as `base_data_dir` |
+| project directory | `<repository parent>/projects/ngfs_pnas` (`input/`, `intermediate/`, `output/`) | Fixed by `ngfs_pnas_helpers.project_dir_for`, not a setting; never put symlinks in `input/` |
+
+These variables are read by `setup_stack.sh` only. The run files read `stack_root` and `base_data_dir` from
+`<project>/input/ngfs_pnas_machine_parameters.csv`, which setup fills.
+| `SCRATCH` | Fast scratch root for `wineprefix/` and temporary files | One word (no spaces, `,`, `:`, or `%`) |
+| `GTAP_SC_WINE_SIF` | Path to tested Apptainer Wine container (`wine.sif`) | Required on Linux/MSI for GEMPACK solves |
+
+Expected six-library layout under `NGFS_STACK_ROOT` (matching `cluster_setup/REPOSITORIES.lock` and
+`ngfs_pnas_lock.csv`):
+
+```text
+<NGFS_STACK_ROOT>/
+  hazelbean/hazelbean_dev/          # 255ec64b26f7d0d1a569ec6a475a563755291c3c (public, CC BY-NC-SA 4.0)
+  seals/seals_dev/                  # c007e65ee3723d1ea5ef2ce6bf6a05f20adca5c1 (public, MIT; repo jandrewjohnson/seals)
+  gtappy/gtappy_dev/                # 3a16f286b4c1efdec3bcff228af244d1dd7d293a (private, CC BY-NC-SA 4.0 with contributor licence agreement)
+  global_invest/global_invest_dev/  # 325df68485057eae9156ed76472875b2081852d1 (public, MIT)
+  gtap_invest/gtap_invest_dev/      # 2af61cce0f0759970bbe6c49b6cb8930b32eff6f (private, CC BY-NC-SA 4.0 with contributor licence agreement)
+  gtap_invest/gtap_invest_viz/      # 897fe1d2328dc73d2a26460190c596d3936e2cc3 (private, no licence file in the pinned tree)
+```
+
+---
+
+## 2. External Data, Licensed Assets, and Remaining Dependencies
+
+This repository contains no source data, binaries, licences, or credentials.
+
+### Licensed and restricted external assets (obtain separately)
+1. **GTAP database and model release** (`BASE_DATA/gtappy/cge_releases/gtapv7-aez-rd/`),
+   including the compiled GTAP model executable `mod/gtapv7-aez-rd.exe`, licensed separately by its
+   provider.
+2. **GEMPACK** and your own GEMPACK licence (`licen.gem`), licensed separately by its provider.
+   Never commit or share `licen.gem`.
+3. **Tested Wine container** (`wine.sif`, SHA-256
+   `a2b160c76195140ebc47482eb33bb104fc4f2b25949b6f820c888996a7892301`, `wine-11.0`). No immutable
+   public URL for this image has been identified.
+4. **PIK MAgPIE NGFS land-use projections**, delivered for project use under provider terms.
+5. **May 2024 EarthStat crop harvested-area and climate-yield delivery** (`BASE_DATA/crops/earthstat/`),
+   obtained as a project delivery with no public download route recorded.
+6. **Shared `base_data` tree**: `cluster_setup/expected_inputs.csv` records 385 files with SHA-256
+   hashes. This manifest is **partial**: sources are recorded for 24 files (23 crop harvested-area
+   rasters and `wine.sif`), and the `license` column is blank for all rows (blank means unknown,
+   not unrestricted).
+
+### Handing the inputs to a licensed user
+
+The full-model run starts from no existing project outputs, not from no external data. A licensed recipient
+supplies, read-only, the `base_data` tree that `cluster_setup/expected_inputs.csv` describes (exact paths and SHA-256
+there), plus `wine.sif`, and checks it with `verify_data_requirements.py` (section 3). They do not need to rebuild
+the provider datasets or calibration inputs from raw sources. The files group as follows (row counts from the
+manifest; no dataset bytes or hashes are changed here):
+
+| Inputs (path under `BASE_DATA`) | Rows | Read by | Obtained as |
+|---|---:|---|---|
+| `wine.sif` (root `runtime`) | 1 | GEMPACK solves under Wine | the tested image, item 3 above |
+| `gtappy/cge_releases/gtapv7-aez-rd/` | 15 | GTAP solves, `land_share_table`, labour shocks | the licensed GTAP-AEZ release, item 1 above |
+| `crops/earthstat/` (harvested areas and climate yields) | 161 | `crop_yield_from_cc` | the May 2024 project delivery, item 5 above |
+| `crops/cropgrids/` (CROPGRIDS-to-GTAP crop crosswalk) | 1 | `pollination_zone_sector_values` | the `base_data` tree (not established as part of the May 2024 delivery) |
+| `global_invest/pollination/` | 161 | `pollination_zone_sector_values`, `pollination_shock` | the `base_data` tree |
+| `iams/` (MAgPIE NGFS projections, GSAT trajectories) | 9 | SEALS coarse change, the afeall conversion | the provider delivery, item 4 above |
+| `seals/`, `lulc/esa/`, `pyramids/` | 22 | SEALS (base land use, regressors, trained coefficients, cell areas) | the `base_data` tree |
+| `global_invest/erosion/`, `soil/` | 5 | `erosion_sdr` | the `base_data` tree |
+| `global_invest/terrestrial_carbon/` | 4 | terrestrial carbon, timber | the `base_data` tree |
+| `cartographic/ee/`, `gtap_invest/region_boundaries/` | 6 | region and AEZ zoning | the `base_data` tree |
+
+What this does not yet establish:
+- The manifest is partial. A task may resolve a file at run time that is not among these 385. A successful run
+  alone does not establish the complete list: a clean-project run, with the inputs it resolves at run time reconciled
+  against this manifest, must confirm any additional requirements, and clone-readiness is not claimed before then.
+- Blank source, version, access and licence fields mean the record is incomplete here. They say nothing either way
+  about usage rights, and this document draws no redistribution conclusion.
+- That no retired project's outputs are read rests on the earlier bounded independence test and source review,
+  not on a complete inventory of runtime inputs.
+
+The supplied-table runs need none of `BASE_DATA`, the GTAP data or a GEMPACK licence, but they do import the pinned
+stack, so they need the six libraries and the Python environment. `requirements-figures.txt` alone covers only the
+drawing functions called directly (`ngfs_pnas_figures.run_paper_figures`, `ngfs_pnas_tables.run`).
+
+---
+
+## 3. Setup Steps (MSI / Linux x86-64)
+
+`cluster_setup/environment.lock.txt` carries `linux-64` build strings and installs only on Linux
+x86-64. Steps 1 and 2 require only a standard-library Python 3.6+ interpreter (`NGFS_BOOTSTRAP_PYTHON`,
+default `python3`).
+
+1. **Provision the Wine prefix** (on a node with `apptainer` on `PATH`, into a brand-new `SCRATCH`):
+   ```bash
+   python3 -I -B cluster_setup/provision_wine_prefix.py \
+     --sif /path/to/wine.sif \
+     --licence /path/to/licen.gem \
+     --scratch "$SCRATCH"
+   ```
+   This verifies the `wine.sif` SHA-256, builds `$SCRATCH/wineprefix`, and copies your licence
+   owner-only (`0600`) to `$SCRATCH/wineprefix/drive_c/GP/licen.gem`.
+
+2. **Verify the partial external input manifest** (no model imports required):
+   ```bash
+   python3 cluster_setup/verify_data_requirements.py \
+     --expected cluster_setup/expected_inputs.csv \
+     --root base_data="$BASE_DATA" \
+     --root runtime="$(dirname "$WINE_SIF")"
+   ```
+   Optionally record a metadata-only fingerprint of `BASE_DATA`:
+   ```bash
+   python3 cluster_setup/verify_data_requirements.py --fingerprint --base-data "$BASE_DATA"
+   ```
+
+3. **Stage the six shared libraries, environment, and Cython extensions:**
+   ```bash
+   NGFS_STACK_ROOT="$SCRATCH/code_tree" \
+   BASE_DATA="$BASE_DATA" \
+   GTAP_SC_WINE_SIF="$WINE_SIF" \
+   ACCOUNT="$YOUR_ACCOUNT" \
+   bash cluster_setup/setup_stack.sh
+   ```
+   - `setup_stack.sh` requires Linux `x86_64` (`environment.lock.txt` pins `linux-64` builds) and
+     refuses other platforms before downloading or mutating anything. `bash cluster_setup/setup_stack.sh --check-lock-only`
+     remains portable across platforms.
+   - Pre-existing repositories under `NGFS_STACK_ROOT` are never switched in place: if a
+     pre-existing checkout is dirty or its `HEAD` differs from `REPOSITORIES.lock`, `setup_stack.sh`
+     refuses immediately. Use an owner-approved deployment already at the pinned commits rather
+     than creating a second developer clone or worktree.
+   - For private repositories (`gtappy_dev`, `gtap_invest_dev`, `gtap_invest_viz`), export a
+     read-only `GITHUB_TOKEN` (used via a temporary `0600` credential store and deleted on exit).
+   - `hazelbean_dev` and `seals_dev` ship `.pyx` sources and require a C compiler; `setup_stack.sh`
+     runs `python setup.py build_ext --inplace` in both repositories and verifies that both compiled
+     extensions import from inside `NGFS_STACK_ROOT`.
+   - `setup_stack.sh` writes `$NGFS_STACK_ROOT/ngfs_env.sh` (the environment only), configures the
+     project (`<project>/input/ngfs_pnas_parameters.csv` and `ngfs_pnas_machine_parameters.csv` from
+     `input_template/`), and writes `$NGFS_STACK_ROOT/STAGED_OK`. It refuses a `PROJECT` other than the
+     run file's own. It never submits Slurm jobs. Then run `python run_ngfs_pnas.py`.
+
+4. **Configure machine keys directly** (optional, before or without `setup_stack.sh`):
+   ```bash
+   python3 cluster_setup/setup_config.py --project "<repository parent>/projects/ngfs_pnas" \
+     --set sc_ssh_host=agate --set sc_scratch="$SCRATCH" \
+     --set sc_slurm_account="$YOUR_ACCOUNT" --set sc_slurm_partition=agsmall \
+     --set sc_env_dir="$ENV_DIR" --set sc_proj_data="$ENV_DIR/share/proj" \
+     --set sc_base_data_dir="$BASE_DATA"
+   ```
+
+---
+
+## 4. Local Setup Notes (macOS / Non-Linux Workstations)
+
+- **Figures and tables only** (no model stack, no GTAP/GEMPACK, no Linux lock required): install
+  `requirements-figures.txt` (Python 3.13, NumPy, pandas, matplotlib) and call the drawing functions
+  (`ngfs_pnas_figures.run_paper_figures`, `ngfs_pnas_tables.run`) directly. The variants
+  `run_paper_figures.py` and `run_paper_tables.py` use the pinned environment, but run no model task and need no
+  `base_data` or GEMPACK.
+- **Model stack on macOS / non-Linux:** `cluster_setup/environment.lock.txt` cannot be resolved
+  directly on macOS because it pins `linux-64` builds. Create a local conda-forge Python 3.13
+  environment with matching geospatial/scientific packages, stage the six repositories under
+  `NGFS_STACK_ROOT` in the layout above, and compile the Cython extensions in
+  `hazelbean/hazelbean_dev` and `seals/seals_dev` with `python setup.py build_ext --inplace`.
+  GEMPACK/Wine cluster solves require Linux x86-64 with Apptainer.
+
+---
+
+## 5. What Is Included vs Excluded in `cluster_setup/`
+
+Included (`cluster_setup/DISTRIBUTION.txt`):
+- `REPOSITORIES.lock` (six pinned shared libraries only; no `ngfs_pnas` row)
+- `environment.lock.txt` (verbatim from `ngfs_pnas` `727af0a`)
+- `expected_inputs.csv` (verbatim 385-file partial manifest from `ngfs_pnas` `727af0a`)
+- `verify_data_requirements.py` (standalone manifest verification and `base_data` fingerprinting)
+- `provision_wine_prefix.py` (Wine prefix and GEMPACK licence provisioning)
+- `setup_config.py` (package-owned `input_template/ngfs_pnas_parameters.csv` configuration helper)
+- `write_code_manifest.py` (`STAGED_OK` manifest generator for staged repositories and `.so` files)
+- `setup_stack.sh` (six-library clone, environment, Cython build, config, and manifest staging)
+
+Intentionally excluded:
+- Old `ngfs_pnas` cluster stage wrappers (`stages/run_ngfs_pnas_*.py`) and Slurm launcher templates
+  (`launchers/*.sbatch`, `render_launchers.py`, `validate_task_tree.py`, `validate_run.py`). Those
+  belonged to the old multi-leg `ngfs_pnas` operational runner; project orchestration is maintained
+  in this package.
+
+---
+
+## 6. Remaining Unverified Portions
+
+1. **Public remote clonability:** Unpublished candidate commits in `REPOSITORIES.lock` and
+   `ngfs_pnas_lock.csv` cannot be cloned from GitHub until published.
+2. **End-to-end clone-to-results reproduction:** No fresh clone-to-results global run has completed
+   through this package.
+3. **Old `ngfs_pnas` deletion safety:** Not established until independent absence checks verify the
+   package without the old `ngfs_pnas` checkout present.
+4. **Input completeness and licences:** `expected_inputs.csv` is partial (385 files) and carries no
+   licence entries; runtime inputs resolved inside tasks are not exhaustively inventoried.
+5. **Wine prefix execution:** `provision_wine_prefix.py` checks structure only; network independence
+   of the build, GEMPACK licence validity, and numerical equivalence of solves require a solve check.

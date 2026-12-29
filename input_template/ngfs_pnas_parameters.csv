@@ -1,0 +1,33 @@
+﻿key,value
+region_correspondence_label,gtapv7_r50
+preferred_modality,auto
+modality_rank,science_cluster vm_windows local_windows
+vm_ssh_host,
+vm_disk_prefix,
+gempack_dir,
+sc_ssh_host,
+sc_scratch,
+sc_slurm_account,
+sc_slurm_partition,
+sc_slurm_mem,
+sc_slurm_cpus,
+sc_slurm_time,
+sc_slurm_exclusive,
+sc_max_concurrent_chains,
+sc_base_data_dir,
+sc_env_dir,
+sc_proj_data,
+sc_gdal_num_threads,
+run_scope,production
+timber_cumulative_bounds,"[-5, 5]"
+es_shock_zero_regions,[bgd]
+pollination_zone_sector_values_enabled,true
+pollination_zone_sector_production_dir,global_invest/pollination/cropgrids/production_2020
+pollination_zone_sector_production_year,2020
+pollination_zone_sector_dollar_year,2023
+pollination_zone_sector_cpi_path,global_invest/pollination/us_cpi_u_annual.csv
+pollination_price_years,2017 2018 2019 2020 2021
+pollination_blend_coffee_dependence,true
+pollination_crop_sector_correspondence_path,crops/cropgrids/cropgrids_c153_gtapv7_s8_correspondence.csv
+pollination_zone_labels_path,gtap_invest/region_boundaries/ee_r50_aez18_correspondence.csv
+region_boundary_path,gtap_invest/region_boundaries/ee_r50_aez18_correspondence.gpkg

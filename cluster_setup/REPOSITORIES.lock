@@ -1,0 +1,15 @@
+# The six pinned shared libraries, read by setup_stack.sh. Derived from ngfs_pnas cluster_setup/REPOSITORIES.lock
+# at commit 727af0a3ef12e5431fedd32226bc7cdeb24c50f8 (MIT, copyright (c) 2026 Justin Johnson); see NOTICE.md.
+#
+# The commit is authoritative (branches move); setup_stack.sh checks out each one and refuses any row without a full
+# 40-character commit. No URL is stored: setup_stack.sh clones over https, with GITHUB_TOKEN for the private ones.
+# Several commits are not yet published, so a public clone cannot retrieve them yet (docs/setup.md).
+# hazelbean_dev and seals_dev ship Cython sources, which setup_stack.sh compiles after the checkout.
+#
+# name               owner/repo                          branch                                 commit                                    visibility
+hazelbean_dev        jandrewjohnson/hazelbean_dev        develop                                255ec64b26f7d0d1a569ec6a475a563755291c3c  public
+seals_dev            jandrewjohnson/seals                fix/project-aoi-column-20261228        c007e65ee3723d1ea5ef2ce6bf6a05f20adca5c1  public
+gtappy_dev           jandrewjohnson/gtappy_dev           fix/sc-solve-completion-20261224       3a16f286b4c1efdec3bcff228af244d1dd7d293a  private
+global_invest_dev    NatCapTEEMs/global_invest_dev       fix/ngfs-repro-interpolation-20261102  325df68485057eae9156ed76472875b2081852d1  public
+gtap_invest_dev      jandrewjohnson/gtap_invest_dev      fix/solve-chain-completion-20261224    2af61cce0f0759970bbe6c49b6cb8930b32eff6f  private
+gtap_invest_viz      jandrewjohnson/gtap_invest_viz      fix/clean-es-reporting-20261110        897fe1d2328dc73d2a26460190c596d3936e2cc3  private

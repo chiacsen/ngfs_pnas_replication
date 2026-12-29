@@ -1,0 +1,8 @@
+NGFS Scenario,Quadrant,Nearest RCP,Yield pathway,Fisheries pathway,MAgPIE Run Name,Configurations
+NDCs,Hot House,RCP4.5,S2R4,FI45,C_h_ndc-mag-4,"CC+ES, CC-only, ES-only, climate-amplified ES"
+Current Policies,Hot House,RCP7.0,S3R7,FI85,C_h_cpol-mag-4,"no-dependency (baseline), CC+ES, CC-only, ES-only, climate-amplified ES, ES10, ES20, ES30, ES10–ES30 nature-only references"
+Fragmented World,"Too little, too late",RCP7.0,S3R7,FI85,C_d_strain-mag-4,"CC+ES, CC-only, ES-only, climate-amplified ES"
+Delayed Transition,Disorderly,RCP4.5,S2R4,FI45,C_d_delfrag-mag-4,"CC+ES, CC-only, ES-only, climate-amplified ES"
+Below 2°C,Orderly,RCP2.6,S1R2,FI26,C_o_2c-mag-4,"CC+ES, CC-only, ES-only, climate-amplified ES"
+Net Zero 2050,Orderly,RCP2.6,S1R2,FI26,C_o_1p5c_LUtax30-mag-4,"CC+ES, CC-only, ES-only, climate-amplified ES"
+Low Demand,Orderly,RCP2.6,S1R2,FI26,C_o_lowdem_LUtax30-mag-4,"CC+ES, CC-only, ES-only, climate-amplified ES"

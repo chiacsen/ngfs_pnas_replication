@@ -1,0 +1,144 @@
+figure_id,section,title,plot_func,data_variable,computation,produce,include_in_report
+fig_ngfs_global,GDP and Welfare,Global mean GDP growth deviation by NGFS scenario,plot_paper_fig_ngfs_global,,minus_comparison_counterfactual,0,0
+fig2_regional_heterogeneity,GDP and Welfare,Regional heterogeneity of GDP impacts,plot_paper_fig2_combined,,minus_comparison_counterfactual,0,0
+fig_decomp_global,GDP and Welfare,Decomposition of GDP impacts under Current Policies,plot_paper_fig_decomp_global,,minus_comparison_counterfactual,0,0
+fig_decomp_income,GDP and Welfare,GDP decomposition by World Bank income group,plot_paper_fig_decomp_income,,minus_comparison_counterfactual,0,0
+fig_decomp_regional,GDP and Welfare,GDP decomposition by individual country,plot_paper_fig_decomp_regional,,minus_comparison_counterfactual,0,0
+fig_decomp_interaction,GDP and Welfare,Per-country CC x ES interaction and sign-flips (Current Policies),plot_paper_fig_decomp_interaction,,minus_comparison_counterfactual,0,0
+fig_decomp_global_by_scenario,GDP and Welfare,"World GDP against the baseline per configured scenario: Just CC, Just ES and Just ES on the no-climate pathway",plot_paper_fig_decomp_global_by_scenario,,minus_comparison_counterfactual,1,1
+fig_decomp_income_by_scenario,GDP and Welfare,Income-group GDP decomposition per scenario,plot_paper_fig_decomp_income_by_scenario,,minus_comparison_counterfactual,0,0
+fig_decomp_regional_by_scenario,GDP and Welfare,Regional GDP decomposition per scenario,plot_paper_fig_decomp_regional_by_scenario,,minus_comparison_counterfactual,0,0
+fig09_distribution_over_time,GDP and Welfare,Cross-region distribution of GDP deviation over time,plot_paper_fig09_distribution_over_time,,minus_comparison_counterfactual,0,0
+fig12_mechanism,GDP and Welfare,General equilibrium transmission mechanism,plot_paper_fig12_mechanism,,minus_comparison_counterfactual,0,0
+figS4_tipping_sensitivity,GDP and Welfare,Stress test sensitivity envelope,plot_paper_figS4_tipping_sensitivity,,minus_comparison_counterfactual,0,0
+QGDP_time_series,GDP and Welfare,Real GDP growth deviation over time (all scenarios),plot_1d_time_series,QGDP,minus_comparison_counterfactual,1,1
+QGDP_by_income_group,GDP and Welfare,Real GDP growth deviation by income group,plot_1d_time_series_by_income_group,QGDP,minus_comparison_counterfactual,1,1
+QGDP_by_geo_region,GDP and Welfare,Real GDP growth deviation by geographic region,plot_1d_time_series_by_geo_region,QGDP,minus_comparison_counterfactual,1,1
+QGDP_multi_scenario,GDP and Welfare,Real GDP deviation: multi-scenario comparison at final year,plot_1d_multi_scenario_comparison,QGDP,minus_comparison_counterfactual,1,1
+QGDP_differences,GDP and Welfare,Real GDP deviation: regional ranking,plot_1d_differences,QGDP,minus_comparison_counterfactual,0,1
+QGDP_map,GDP and Welfare,Real GDP deviation: world map,plot_1d_map_differences,QGDP,minus_comparison_counterfactual,1,1
+QGDP_bars_by_income,GDP and Welfare,Real GDP deviation: bars by income group,plot_1d_by_income_group,QGDP,minus_comparison_counterfactual,1,1
+QGDP_bars_by_geo,GDP and Welfare,Real GDP deviation: bars by geographic region,plot_1d_by_geo_region,QGDP,minus_comparison_counterfactual,1,1
+EV_time_series,GDP and Welfare,Equivalent variation (welfare) over time,plot_1d_time_series,EV,minus_comparison_counterfactual,1,1
+EV_by_income_group,GDP and Welfare,Equivalent variation by income group,plot_1d_time_series_by_income_group,EV,minus_comparison_counterfactual,1,1
+EV_by_geo_region,GDP and Welfare,Equivalent variation by geographic region,plot_1d_time_series_by_geo_region,EV,minus_comparison_counterfactual,1,1
+EV_multi_scenario,GDP and Welfare,Equivalent variation: multi-scenario comparison,plot_1d_multi_scenario_comparison,EV,minus_comparison_counterfactual,1,1
+EV_map,GDP and Welfare,Equivalent variation: world map,plot_1d_map_differences,EV,minus_comparison_counterfactual,1,1
+EV_bars_by_income,GDP and Welfare,Equivalent variation: bars by income group,plot_1d_by_income_group,EV,minus_comparison_counterfactual,1,1
+EV_bars_by_geo,GDP and Welfare,Equivalent variation: bars by geographic region,plot_1d_by_geo_region,EV,minus_comparison_counterfactual,1,1
+QO_time_series,Output and Prices,Sectoral output quantity deviation over time,plot_1d_time_series,QO,minus_comparison_counterfactual,1,1
+QO_by_income_group,Output and Prices,Output quantity deviation by income group,plot_1d_time_series_by_income_group,QO,minus_comparison_counterfactual,1,1
+QO_by_geo_region,Output and Prices,Output quantity deviation by geographic region,plot_1d_time_series_by_geo_region,QO,minus_comparison_counterfactual,1,1
+QO_decomposed,Output and Prices,Output quantity deviation decomposed by sector,plot_1d_time_series_decomposed,QO,minus_comparison_counterfactual,1,1
+QO_map,Output and Prices,Output quantity deviation: world map,plot_2d_map_differences,QO,minus_comparison_counterfactual,1,1
+PO_time_series,Output and Prices,Output price deviation over time,plot_1d_time_series,PO,minus_comparison_counterfactual,1,1
+PO_by_income_group,Output and Prices,Output price deviation by income group,plot_1d_time_series_by_income_group,PO,minus_comparison_counterfactual,1,1
+PO_by_geo_region,Output and Prices,Output price deviation by geographic region,plot_1d_time_series_by_geo_region,PO,minus_comparison_counterfactual,1,1
+PO_decomposed,Output and Prices,Output price deviation decomposed by sector,plot_1d_time_series_decomposed,PO,minus_comparison_counterfactual,1,1
+PO_map,Output and Prices,Output price deviation: world map,plot_2d_map_differences,PO,minus_comparison_counterfactual,1,1
+fig13b_sectoral_output,Output and Prices,Sectoral output deviation by shock channel,plot_paper_fig13b_sectoral_output,,minus_comparison_counterfactual,0,0
+fig15ror_capital_rental_rate,Factor Markets,Capital rental rate deviation by NGFS scenario,plot_paper_fig15ror_capital_rental_rate,,minus_comparison_counterfactual,0,0
+fig15rorb_ror_over_time,Factor Markets,Capital rental rate trajectories over time,plot_paper_fig15rorb_ror_over_time,,minus_comparison_counterfactual,0,0
+fig15rorc_ror_by_wb_region,Factor Markets,Capital rental rate by World Bank region,plot_paper_fig15rorc_ror_by_wb_region,,minus_comparison_counterfactual,0,0
+fig08b_land_rental_rate_by_wb_region,Factor Markets,Land rental rate by World Bank region,plot_paper_fig08b_land_rental_rate_by_wb_region,,minus_comparison_counterfactual,1,1
+pfe_time_series,Factor Markets,Factor price deviation over time,plot_1d_time_series,pfe,minus_comparison_counterfactual,1,1
+pfe_by_income_group,Factor Markets,Factor price deviation by income group,plot_1d_time_series_by_income_group,pfe,minus_comparison_counterfactual,1,1
+pfe_by_geo_region,Factor Markets,Factor price deviation by geographic region,plot_1d_time_series_by_geo_region,pfe,minus_comparison_counterfactual,1,1
+pfe_decomposed,Factor Markets,Factor price deviation decomposed by factor type,plot_1d_time_series_decomposed,pfe,minus_comparison_counterfactual,1,1
+pfe_by_region,Factor Markets,Factor price decomposition by region (all scenarios),plot_price_factor_by_region,pfe,minus_comparison_counterfactual,1,1
+pfe_by_sector,Factor Markets,Factor price decomposition by sector (all scenarios),plot_price_factor_by_sector,pfe,minus_comparison_counterfactual,1,1
+pfe_heatmap,Factor Markets,Factor price heatmap (region x factor),plot_price_factor_heatmap,pfe,minus_comparison_counterfactual,1,1
+pfe_maps,Factor Markets,Factor price maps by endowment type,plot_price_factor_maps,pfe,minus_comparison_counterfactual,1,1
+EVFB_time_series,Factor Markets,Factor income payments deviation over time,plot_1d_time_series,EVFB,minus_comparison_counterfactual,1,1
+EVFB_by_income_group,Factor Markets,Factor income payments by income group,plot_1d_time_series_by_income_group,EVFB,minus_comparison_counterfactual,1,1
+EVFB_by_geo_region,Factor Markets,Factor income payments by geographic region,plot_1d_time_series_by_geo_region,EVFB,minus_comparison_counterfactual,1,1
+EVFB_decomposed,Factor Markets,Factor income payments decomposed by factor type,plot_1d_time_series_decomposed,EVFB,minus_comparison_counterfactual,1,1
+EVFB_heatmap,Factor Markets,Factor income heatmap (region x factor),plot_combined_factor_heatmaps,EVFB,minus_comparison_counterfactual,1,1
+EVFB_map,Factor Markets,Factor income payments: world map,plot_2d_map_differences,EVFB,minus_comparison_counterfactual,1,1
+fig16_pixel_diff_nz_vs_cp,Land Use,Pixel-level LULC difference: Net Zero vs Current Policies,paper_fig16_pixel_diff_nz_cp,,absolute,1,0
+fig3_land_reallocation,Land Use,Land reallocation across NGFS scenarios,plot_paper_fig3_combined,,minus_comparison_counterfactual,1,1
+LCOV_time_series,Land Use,Land cover time series,plot_1d_time_series,LCOV,minus_comparison_counterfactual,0,0
+LCOV_by_income_group,Land Use,Land cover by income group,plot_1d_time_series_by_income_group,LCOV,minus_comparison_counterfactual,0,0
+LCOV_by_geo_region,Land Use,Land cover by geographic region,plot_1d_time_series_by_geo_region,LCOV,minus_comparison_counterfactual,0,0
+LCOV_decomposed,Land Use,Land cover change decomposed by land type,plot_1d_time_series_decomposed,LCOV,minus_comparison_counterfactual,1,1
+LCOV_type_maps,Land Use,Land type change maps (absolute),plot_combined_land_type_maps,LCOV,minus_comparison_counterfactual,1,1
+LCOV_type_maps_pct,Land Use,Land type change maps (percent),plot_combined_land_type_maps_pct,LCOV,minus_comparison_counterfactual,1,1
+LCOV_reallocation_by_region,Land Use,Land reallocation by region (stacked bars),plot_combined_land_reallocation_by_region,LCOV,minus_comparison_counterfactual,1,1
+LCOV_reallocation_by_region_pct,Land Use,Land reallocation by region (percent),plot_combined_land_reallocation_by_region_pct,LCOV,minus_comparison_counterfactual,1,1
+LCOV_reallocation_by_aez,Land Use,Land reallocation by agro-ecological zone,plot_combined_land_reallocation_by_aez,LCOV,minus_comparison_counterfactual,0,0
+LCOV_global_bar,Land Use,Global land type change (bar chart),plot_global_land_type_bar,LCOV,minus_comparison_counterfactual,1,1
+LCOV_chord,Land Use,Land use transition chord diagram,plot_land_transition_chord,LCOV,minus_comparison_counterfactual,1,1
+fig14_trade_gainers_losers,Trade,Top trade gainers and losers in ES-dependent sectors,plot_paper_fig14_top_trade_gainers_losers,,minus_comparison_counterfactual,0,0
+VXSB_time_series,Trade,Export value deviation over time,plot_1d_time_series,VXSB,minus_comparison_counterfactual,1,1
+VXSB_by_income_group,Trade,Export deviation by income group,plot_1d_time_series_by_income_group,VXSB,minus_comparison_counterfactual,1,1
+VXSB_by_geo_region,Trade,Export deviation by geographic region,plot_1d_time_series_by_geo_region,VXSB,minus_comparison_counterfactual,1,1
+VXSB_decomposed,Trade,Export deviation decomposed by sector,plot_1d_time_series_decomposed,VXSB,minus_comparison_counterfactual,1,1
+VXSB_map,Trade,Export deviation: world map,plot_2d_map_differences,VXSB,minus_comparison_counterfactual,1,1
+VXSB_heatmap_comm_source,Trade,Export heatmap: commodity x source,plot_3d_trade_heatmap_comm_source,VXSB,minus_comparison_counterfactual,0,0
+VXSB_heatmap_comm_dest,Trade,Export heatmap: commodity x destination,plot_3d_trade_heatmap_comm_dest,VXSB,minus_comparison_counterfactual,0,0
+VXSB_heatmap_source_dest,Trade,Export heatmap: source x destination,plot_3d_trade_heatmap_source_dest,VXSB,minus_comparison_counterfactual,0,0
+VMSB_time_series,Trade,Import value deviation over time,plot_1d_time_series,VMSB,minus_comparison_counterfactual,1,1
+VMSB_by_income_group,Trade,Import deviation by income group,plot_1d_time_series_by_income_group,VMSB,minus_comparison_counterfactual,1,1
+VMSB_by_geo_region,Trade,Import deviation by geographic region,plot_1d_time_series_by_geo_region,VMSB,minus_comparison_counterfactual,1,1
+VMSB_decomposed,Trade,Import deviation decomposed by sector,plot_1d_time_series_decomposed,VMSB,minus_comparison_counterfactual,1,1
+VMSB_map,Trade,Import deviation: world map,plot_2d_map_differences,VMSB,minus_comparison_counterfactual,1,1
+VMSB_heatmap_comm_source,Trade,Import heatmap: commodity x source,plot_3d_trade_heatmap_comm_source,VMSB,minus_comparison_counterfactual,0,0
+VMSB_heatmap_comm_dest,Trade,Import heatmap: commodity x destination,plot_3d_trade_heatmap_comm_dest,VMSB,minus_comparison_counterfactual,0,0
+VMSB_heatmap_source_dest,Trade,Import heatmap: source x destination,plot_3d_trade_heatmap_source_dest,VMSB,minus_comparison_counterfactual,0,0
+fig16_engel_regressivity,Prices,Food expenditure share vs ES-driven GDP impact (Engel regressivity),plot_paper_fig16_engel_regressivity,,minus_comparison_counterfactual,0,0
+pds_time_series,Prices,Domestic supply price deviation over time,plot_1d_time_series,pds,minus_comparison_counterfactual,1,1
+pds_by_income_group,Prices,Domestic supply price deviation by income group,plot_1d_time_series_by_income_group,pds,minus_comparison_counterfactual,1,1
+pds_by_geo_region,Prices,Domestic supply price deviation by geographic region,plot_1d_time_series_by_geo_region,pds,minus_comparison_counterfactual,1,1
+pds_decomposed,Prices,Domestic supply price deviation by sector,plot_1d_time_series_decomposed,pds,minus_comparison_counterfactual,1,1
+pds_map,Prices,Domestic supply price deviation: world map,plot_2d_map_differences,pds,minus_comparison_counterfactual,1,1
+VDPB_time_series,Prices,Private domestic expenditure deviation over time,plot_1d_time_series,VDPB,minus_comparison_counterfactual,1,1
+VDPB_by_income_group,Prices,Private domestic expenditure by income group,plot_1d_time_series_by_income_group,VDPB,minus_comparison_counterfactual,1,1
+VDPB_by_geo_region,Prices,Private domestic expenditure by geographic region,plot_1d_time_series_by_geo_region,VDPB,minus_comparison_counterfactual,1,1
+VDPB_decomposed,Prices,Private domestic expenditure by sector,plot_1d_time_series_decomposed,VDPB,minus_comparison_counterfactual,1,1
+p_ECONLANDW_time_series,Prices,Economic land value index over time,plot_1d_time_series,p_ECONLANDW,minus_comparison_counterfactual,1,1
+p_ECONLANDW_by_income_group,Prices,Economic land value by income group,plot_1d_time_series_by_income_group,p_ECONLANDW,minus_comparison_counterfactual,1,1
+p_ECONLANDW_by_geo_region,Prices,Economic land value by geographic region,plot_1d_time_series_by_geo_region,p_ECONLANDW,minus_comparison_counterfactual,1,1
+p_ECONLANDW_multi_scenario,Prices,Economic land value: multi-scenario comparison,plot_1d_multi_scenario_comparison,p_ECONLANDW,minus_comparison_counterfactual,1,1
+p_ECONLANDW_differences,Prices,Economic land value: regional ranking,plot_1d_differences,p_ECONLANDW,minus_comparison_counterfactual,1,1
+p_ECONLANDW_map,Prices,Economic land value: world map,plot_1d_map_differences,p_ECONLANDW,minus_comparison_counterfactual,1,1
+p_ECONLANDW_bars_by_income,Prices,Economic land value: bars by income group,plot_1d_by_income_group,p_ECONLANDW,minus_comparison_counterfactual,1,1
+p_ECONLANDW_bars_by_geo,Prices,Economic land value: bars by geographic region,plot_1d_by_geo_region,p_ECONLANDW,minus_comparison_counterfactual,1,1
+fig11_ngfs_panel,SEALS Spatial,SEALS 300m land-use allocation across NGFS scenarios,paper_fig11_ngfs_panel,,absolute,0,0
+seals_land_cover_by_region,SEALS Spatial,Land cover change by region (stacked bars),land_cover_by_region,,absolute,1,1
+seals_land_cover_change,SEALS Spatial,Land cover change summary,land_cover_change,,minus_comparison_counterfactual,0,1
+seals_scenario_comparison,SEALS Spatial,Global land-use change by scenario,scenario_comparison,,minus_comparison_counterfactual,1,1
+seals_scenario_comparison_years,SEALS Spatial,Temporal profile of land-use change,scenario_comparison_years,,minus_comparison_counterfactual,1,1
+seals_transition_heatmaps,SEALS Spatial,Land-use transition heatmaps,transition_heatmaps,,absolute,1,1
+seals_timeseries,SEALS Spatial,Land cover time series (SEALS),timeseries,,minus_comparison_counterfactual,0,1
+seals_stacked_area,SEALS Spatial,Stacked area chart (SEALS),stacked_area,,minus_comparison_counterfactual,0,1
+seals_regional_boxplots,SEALS Spatial,Regional boxplots (SEALS),regional_boxplots,,minus_comparison_counterfactual,0,1
+seals_composition_bars,SEALS Spatial,Composition bars (SEALS),composition_bars,,minus_comparison_counterfactual,0,1
+seals_radar_comparison,SEALS Spatial,Scenario radar profile (SEALS),radar_comparison,,minus_comparison_counterfactual,0,1
+seals_regional_change_map,SEALS Spatial,Regional change map,regional_change_map,,minus_comparison_counterfactual,1,1
+seals_chord_diagram,SEALS Spatial,Land-use transition chord diagram (SEALS),chord_diagram,,absolute,0,1
+seals_waterfall,SEALS Spatial,Waterfall land cover (SEALS),waterfall_land_cover,,minus_comparison_counterfactual,0,1
+seals_winners_losers,SEALS Spatial,Regions gaining vs losing land cover,winners_losers_land_cover,,minus_comparison_counterfactual,1,1
+seals_spatial_overview,SEALS Spatial,Spatial overview,spatial_overview,,absolute,0,1
+seals_spatial_change_maps,SEALS Spatial,Spatial change maps,spatial_change_maps,,absolute,0,1
+seals_per_class_expansion_loss,SEALS Spatial,Per-class expansion and loss,per_class_expansion_loss,,absolute,0,1
+seals_regional_detail_maps,SEALS Spatial,Regional detail maps,regional_detail_maps,,absolute,0,1
+seals_transition_specific_maps,SEALS Spatial,Transition-specific maps,transition_specific_maps,,absolute,0,1
+seals_change_density_heatmap,SEALS Spatial,Change density heatmap,change_density_heatmap,,absolute,0,1
+seals_multiscale_zoom,SEALS Spatial,Multi-scale zoom,multiscale_zoom,,absolute,0,1
+seals_multi_hotspot_overview,SEALS Spatial,Multi-hotspot overview,multi_hotspot_overview,,absolute,0,1
+figS3_direct_shock,Analysis,Direct ES shock vs realized GDP deviation,plot_paper_figS3_direct_shock,,minus_comparison_counterfactual,0,1
+figS11_shock_profiles,Analysis,Combined shock profiles across all scenarios,plot_paper_figS11_shock_profiles,,minus_comparison_counterfactual,0,0
+es_channel_timeseries,Analysis,ES shock profiles by channel (pollination / carbon / erosion),plot_es_channel_timeseries,,absolute,1,1
+es_channel_heatmap,Analysis,ES shock magnitude by channel and region at 2050,plot_es_channel_heatmap,,absolute,1,1
+es_channel_stacked_area,Analysis,ES shock decomposition by channel over time,plot_es_channel_stacked_area,,absolute,1,1
+fig17_class_diff_vs_baseline,Analysis,Land-class change by NGFS scenario (SEALS pixels),paper_fig17_class_diff_vs_baseline,,absolute,0,1
+fig18_cumulative_diff_vs_baseline,Analysis,Cumulative land-class change (SEALS pixels),paper_fig18_cumulative_diff_vs_baseline,,absolute,0,1
+vulnerability_risk_scatter,Analysis,IPCC AR5 risk components: vulnerability x hazard x exposure,plot_vulnerability_risk_scatter,,minus_comparison_counterfactual,1,1
+vulnerability_risk_index,Analysis,Computed risk index: top 15 most at-risk regions,plot_vulnerability_risk_index,,minus_comparison_counterfactual,1,1
+vulnerability_nc_dependency,Analysis,Natural capital dependency by region,plot_vulnerability_nc_dependency,,minus_comparison_counterfactual,1,1
+vulnerability_hhi,Analysis,Concentration-adjusted vulnerability (HHI) by income and region,plot_vulnerability_hhi,,minus_comparison_counterfactual,1,1
+vulnerability_cumulative_welfare,Analysis,Cumulative welfare loss by income and geographic group,plot_vulnerability_cumulative_welfare,,minus_comparison_counterfactual,1,1
+vulnerability_trade_exposure,Analysis,Trade exposure to vulnerable regions,plot_vulnerability_trade_exposure,,minus_comparison_counterfactual,1,1
+vulnerability_gdp_welfare_divergence,Analysis,GDP vs welfare divergence by region,plot_vulnerability_gdp_welfare_divergence,,minus_comparison_counterfactual,1,1
+nc_dependency_by_region,Analysis,Natural capital dependency ranking,plot_nc_dependency_by_region,,minus_comparison_counterfactual,1,1
+es_shock_denominators,Analysis,ES shocks under both denominators (crop-expansion diagnostic),plot_es_shock_denominators,,,1,0

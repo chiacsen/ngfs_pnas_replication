@@ -1,0 +1,12 @@
+# The files of cluster_setup/, relative to it. tests/cluster_setup/test_setup_bundle.py holds the
+# directory to exactly this list, and verifies that setup_stack.sh and its helpers need nothing
+# outside this replication package and the six pinned shared libraries.
+DISTRIBUTION.txt
+REPOSITORIES.lock
+environment.lock.txt
+expected_inputs.csv
+provision_wine_prefix.py
+setup_config.py
+setup_stack.sh
+verify_data_requirements.py
+write_code_manifest.py

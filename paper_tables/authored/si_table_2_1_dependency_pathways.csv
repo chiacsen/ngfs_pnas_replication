@@ -1,0 +1,7 @@
+Channel,Pathway,Endowments,Sectors affected,Source
+Climate,Crop yield,18 AEZs,8 crop sectors,CWON (S1R2/S2R4/S3R7)
+Climate,Labor productivity,5 labor types,All 26 sectors,WBGT ISO
+Nature,Forest biomass (timber),18 AEZs,FRS (forestry),InVEST on SEALS LULC
+Nature,Pollination,18 AEZs,five pollinator-dependent crop sectors,InVEST on SEALS LULC
+Nature,Erosion,18 AEZs,8 crop sectors,SDR on SEALS LULC
+Nature,Fisheries,5 labor + capital + nat. resources,FSH,DBEM Model

@@ -1,0 +1,101 @@
+! Policy closure and baseline dynamics without climate or ES shocks.
+! Produces the economic land demand used for the no-climate map reference.
+auxiliary files = gtapv7-aez-rd;
+check-on-read elements = warn;
+cpu=yes ;
+start with MMNZ = 200000000;
+SLC file = yes;
+
+! Input files:
+File GTAPSETS = <p0>\sets.har;
+File GTAPDATA = <p1>;
+File GTAPPARM = <p2>;
+
+! Output files:
+File GTAPSUM = <p3>\<CMF>-SUM_<p4>.har; ! Summary/Diagnostics file
+File GTAPVOL = <p3>\<CMF>-VOL_<p5>.har; ! HAR file of volume changes
+File WELVIEW = <p3>\<CMF>-WEL_<p5>.har; ! HAR file of volume changes
+
+! Updated files:
+Updated File GTAPDATA = <p3>\<CMF>_<p5>.UPD;
+
+! Solution file:
+Solution File = <p3>\<CMF>_<p5>.sl4;    ! SL4 file
+log file      = <p3>\<cmf>_<p5>.log;    ! Log file
+
+! Solution method:
+Method = Euler;
+steps = 2 4 6;
+subintervals = 6;
+
+Exogenous ! Standard GE closure: psave varies by region, pfactwld is numeraire
+    pop
+    psaveslack pfactwld
+    profitslack incomeslack endwslack
+    cgdslack
+    tradslack
+    ams atm atf ats atd
+    aosec aoreg avasec avareg
+    aintsec aintreg aintall
+    afcom afsec afreg afecom afesec afereg
+    aoall afall afeall
+    au dppriv dpgov dpsave
+    to tinc
+    tpreg tm tms tx txs
+    qe(ENDWM,REG)
+    qesf
+!< GTAPv7-RD: Additional closure variables >!
+    afecomreg
+    afendwxcreg
+    afelabreg
+    afelabadd
+    del_unity
+! GTAP-AEZ: Additional exogenous variables
+    p_UNMGLANDF
+! GTAP-AEZ: Additional exogenous variables for land supply
+    p_slacklandr c_MAXLAND
+    ;
+Exogenous p_ECONLAND  = zero value    on file <p0>\MAXLAND.har header "MAXL";
+Exogenous p_slackland = nonzero value on file <p0>\MAXLAND.har header "MAXL";
+Rest endogenous;
+
+Verbal Description = <cmf> run;
+
+!-----------------------------------
+! (0) CMF Sets Declaration
+!-----------------------------------
+xSet COUNTRY(CAN);
+xSubset COUNTRY is subset of REG;
+
+!-----------------------------------
+! (A) Swaps to activate dynamic sims
+!-----------------------------------
+! (A1) Activate year-on-year capital accumulation equation
+swap qe("capital",REG) = capadd(REG);
+
+! (A2) GDP free to deviate (afelabreg fixed from BAU)
+!swap afelabreg = qgdppcfisher;
+
+! (A3) Upward sloping supply curve for sector-specific factor
+swap qesf = qesfsupply;
+
+!===============================================================================
+! (B) Impose baseline shocks
+!===============================================================================
+! (B1) Activate year-on-year capital accumulation mechanism
+shock del_unity = 1;
+
+! (B2) afelabreg from BAU run (fixed labor productivity)
+shock afelabreg = file <p3>\<p6> header "AFE";
+
+! (B3) Population growth projections
+shock  pop  = file <p0>\BASESCEN.har header "<p7>" slice "<p5>";
+
+! (B4) Labor force growth projections
+shock  qe(ENDWL,REG) = file <p0>\BASESCEN.har header "<p8>" slice "<p5>";
+
+!===============================================================================
+! (C) NO climate shocks. This is policy.cmf with the combined CC afeall block removed, so the
+!     closure, afelabreg, pop and qe are identical to a policy run and climate alone is absent.
+!     Used to produce non-climate-mediated maps for the just_es_clean contrast.
+!===============================================================================

@@ -1,0 +1,9 @@
+# Byte-exact files: their sha256 is locked in ngfs_pnas_lock.csv or cluster_setup, so Git must never
+# rewrite their line endings. Whitespace checks stay on everywhere; only the one file inherited with CRLF
+# line endings has cr-at-eol allowed, and it is still checked for trailing spaces and other whitespace.
+input_template/** -text
+run_ngfs_pnas.py -text
+ngfs_pnas_helpers.py -text
+cluster_setup/environment.lock.txt -text
+cluster_setup/expected_inputs.csv -text
+input_template/raw_dependencies/erosion_prevention_dependency.csv whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
