@@ -474,32 +474,33 @@ def paper_data_source(p):
 
 
 def computed_chain_dirs(p):
-    """{scenario: (just_es dir, just_es_clean dir)} of this project's 20 chains, checked against the library's naming rule.
+    """{scenario: (just_es dir, just_es_clean dir)} of this project's 20 chains, named by the library's own rule.
 
-    The directory of a chain is <gtap_runs>/<aggregation>/<scenario>_<pass>. Where the scenarios table has the
-    scenario's row, gtappy's own scenario_identifier must give the same name, so a change in that rule stops the
-    tables instead of pointing them at another chain.
+    Each directory is <gtap_runs>/<aggregation>/<gtappy_utils.scenario_identifier(...)> over the economic rows
+    (p.economic_scenarios_df, or configured_economic_rows for a report-only entry), so the ES-only stress chains keep
+    the bare label gtap_runs gives their first pass. A scenario with no row, more than one row, or no such pass is
+    refused.
     """
     import ngfs_pnas_gdp_tables
     from gtappy import gtappy_utils
-    rows = {}
-    scenarios_df = getattr(p, 'scenarios_df', None)
-    if scenarios_df is not None:
-        for _, row in scenarios_df.iterrows():
-            label = row.get('counterfactual_label')
-            if isinstance(label, str) and label in ngfs_pnas_gdp_tables.SCENARIOS_ALL_10:
-                rows[label] = row
+    frame = getattr(p, 'economic_scenarios_df', None)
+    if frame is None:   # report-only entries do not run configure_es_shocks
+        frame = configured_economic_rows(PACKAGE_DIR, p.project_dir)
+    labels = frame['counterfactual_label'].astype(str).str.strip()
     out = {}
     for scenario in ngfs_pnas_gdp_tables.SCENARIOS_ALL_10:
+        matches = frame[labels == scenario]
+        if len(matches) != 1:
+            raise SystemExit('REFUSING: %d economic scenario rows for %s, expected exactly 1; the GDP tables cannot '
+                             'name its chains' % (len(matches), scenario))
+        shock_config = matches['shock_config'].iloc[0]
         names = []
         for solve_pass in ('just_es', 'just_es_clean'):
-            name = scenario + '_' + solve_pass
-            if scenario in rows:
-                identifier = gtappy_utils.scenario_identifier(scenario, rows[scenario]['shock_config'], solve_pass)
-                if identifier != name:
-                    raise SystemExit('REFUSING: the library names the %s %s chain %r, not %r; the GDP tables would read '
-                                     'another directory' % (scenario, solve_pass, identifier, name))
-            names.append(os.path.join(p.gtap_runs_dir, p.aggregation_label, name))
+            identifier = gtappy_utils.scenario_identifier(scenario, shock_config, solve_pass)
+            if identifier is None:
+                raise SystemExit('REFUSING: %s runs no %s pass (shock_config %r); the GDP tables need both ES chains'
+                                 % (scenario, solve_pass, shock_config))
+            names.append(os.path.join(p.gtap_runs_dir, p.aggregation_label, identifier))
         out[scenario] = tuple(names)
     return out
 
