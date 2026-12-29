@@ -393,14 +393,14 @@ def run(
     validate_inventory_dimensions(inventory, all_tables)
 
     titles = {
-        'si_table_1_1': ('SI Table 1.1. Scenario configuration',
+        'si_table_1_1': ('SI Table S1. Scenario configuration',
                          'Authored specification table transcribed verbatim from si_20261104q.docx (not recalculated).'),
-        'si_table_1_2': ('SI Table 1.2. Differences between this study and Johnson et al. (2023)',
+        'si_table_1_2': ('SI Table S2. Differences between this study and Johnson et al. (2023)',
                          'Authored comparison table transcribed from si_20261104q.docx; 3.8% amplification cross-checked against fig2_gdp_decomposition.csv.'),
-        'si_table_2_1': ('SI Table 2.1. Overview of the dependency pathways applied',
+        'si_table_2_1': ('SI Table S3. Overview of the dependency pathways applied',
                          'Authored specification table transcribed from si_20261104q.docx (inline draft query omitted from cell).'),
-        'si_table_5_1': ('SI Table 5.1. Potential users of the results and what they can do with them',
-                         'Authored summary table transcribed verbatim from si_20261104q.docx.'),
+        'si_table_5_1': ('SI Table S4. Potential users of the results and what they can do with them',
+                         'Authored summary table transcribed from si_20261104q.docx; cross-references use the submitted SI numbering.'),
         'calc_table_global_gdp_2050': ('Calculated Summary Table 1. Global 2050 GDP effects, amplification, and 1.4% discounted losses (supplied: unstressed clean arm)',
                                        'Computed from fig2_gdp_decomposition.csv and si_s4_3_quick_sensitivity.csv.'),
         'calc_table_regional_income_2050': ('Calculated Summary Table 2. Regional and income-group 2050 GDP gaps (supplied: unstressed clean arm)',

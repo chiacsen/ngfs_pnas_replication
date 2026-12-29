@@ -70,9 +70,10 @@ SHA256_RE = re.compile(r'^[0-9a-f]{64}$')
 
 # Numbers the manuscript (manuscript_20261104q.docx) states, with the paragraph that states them. Each is
 # (scenarios, low, high, decimals): the plotted 2050 values, rounded to `decimals`, must span low..high.
-FIGURE2_STATED = {  # P42 and P44: 2050 world GDP difference (%)
-    'low_demand': -0.069, 'net_zero': -0.070, 'below_2c': -0.070, 'ndcs': -0.071, 'current_policies': -0.072,
-    'fragmented_world': -0.073, 'delayed_transition': -0.073, 'current_policies-es20': -0.34}
+FIGURE2_STATED = {  # P42 and P44: 2050 world GDP difference (%), as (stated value, decimal places stated)
+    'low_demand': (-0.069, 3), 'net_zero': (-0.070, 3), 'below_2c': (-0.070, 3), 'ndcs': (-0.071, 3),
+    'current_policies': (-0.072, 3), 'fragmented_world': (-0.073, 3), 'delayed_transition': (-0.073, 3),
+    'current_policies-es20': (-0.34, 2)}
 FIGURE2_ADDITIONAL = {'current_policies-es10': 0.13, 'current_policies-es20': 0.27, 'current_policies-es30': 0.45}  # P44, net of 0.07
 GROUP_STATED = {  # P47 and P48 (Figure 3, seven NGFS scenarios) and P50 (Figure 4, ES20)
     ('figure_3', 'Sub-Saharan Africa'): (-0.47, -0.44, 2), ('figure_3', 'South Asia'): (-0.38, -0.37, 2),
@@ -333,8 +334,8 @@ def check_crosscheck(d, figure_dir=FIGURE_DIR):
 def check_stated_values(d, g):
     """Every number the manuscript states for Figures 2-4 must follow from the plotted values."""
     end, results, failures = d[d.year == 2050].set_index('scenario'), [], []
-    for s, stated in FIGURE2_STATED.items():
-        decimals = len(repr(stated).split('.')[1])
+    # The precision is stated explicitly: repr(-0.070) is '-0.07', so deriving it from repr checks a three-place value at two.
+    for s, (stated, decimals) in FIGURE2_STATED.items():
         ok = round(float(end.loc[s, 'just_es_pct']), decimals) == stated
         results.append(dict(figure='figure_2', item=s, plotted=float(end.loc[s, 'just_es_pct']), stated=stated, ok=ok))
     for s, stated in FIGURE2_ADDITIONAL.items():
