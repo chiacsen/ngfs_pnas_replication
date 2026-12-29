@@ -53,9 +53,22 @@ This repository contains no source data, binaries, licences, or credentials.
 ### Licensed and restricted external assets (obtain separately)
 1. **GTAP database and model release** (`BASE_DATA/gtappy/cge_releases/gtapv7-aez-rd/`),
    including the compiled GTAP model executable `mod/gtapv7-aez-rd.exe`, licensed separately by its
-   provider.
+   provider. `gtapv7-aez-rd` names the model rather than the database release. The held aggregation
+   `data/v12-s26-r50` records release `v12`, reference year 2023, dated February 2026 in its `DREL`
+   set (which does not establish the executable build date), and `cluster_setup/expected_inputs.csv`
+   fixes the exact bytes. The results here are tied to those files: another GTAP release or
+   aggregation has different base flows and produces a different model. Access rights to these exact
+   files come from the data provider. Public archives ([GTAP Data Base Archives](https://gtap.agecon.purdue.edu/databases/archives.asp))
+   provide unrestricted releases at least two versions old, which are different data, and the
+   [GTAP 12 Data Base Terms and Conditions](https://gtap.agecon.purdue.edu/databases/documents/GTAP12DataBase_TermsConditions.pdf)
+   restrict redistribution of large aggregations (no distribution permission for these files is
+   established here).
 2. **GEMPACK** and your own GEMPACK licence (`licen.gem`), licensed separately by its provider.
-   Never commit or share `licen.gem`.
+   Never commit or share `licen.gem`. Installing GEMPACK does not by itself grant a licence, nor
+   does it grant rights to the GTAP data in item 1: users must supply an appropriate GEMPACK licence
+   for large models, and whether a given licence type covers this model has not been checked here.
+   Running the supplied precompiled executable needs no Fortran compiler (see the
+   [GEMPACK manual](https://www.copsmodels.com/gpmanual.htm), sections 1.6.5 to 1.6.6).
 3. **Tested Wine container** (`wine.sif`, SHA-256
    `a2b160c76195140ebc47482eb33bb104fc4f2b25949b6f820c888996a7892301`, `wine-11.0`). No immutable
    public URL for this image has been identified.
@@ -212,6 +225,11 @@ default `python3`).
   `NGFS_STACK_ROOT` in the layout above, and compile the Cython extensions in
   `hazelbean/hazelbean_dev` and `seals/seals_dev` with `python setup.py build_ext --inplace`.
   GEMPACK/Wine cluster solves require Linux x86-64 with Apptainer.
+- **Solving on Windows with your own GEMPACK:** the pinned `gtappy` includes code paths for running
+  the executable directly on Windows (`local_windows`, when `gempack_dir` is set) or on a Windows
+  machine over ssh (`vm_windows`). Neither route is exercised by this replication's tests or
+  recorded runs, the environment lock does not install on Windows, and current replication
+  validation uses the Linux/Wine cluster route above. Treat any Windows setup as unvalidated.
 
 ---
 
