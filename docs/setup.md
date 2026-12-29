@@ -275,5 +275,11 @@ Intentionally excluded:
    licence entries; runtime inputs resolved inside tasks are not exhaustively inventoried.
 5. **Wine prefix execution:** `provision_wine_prefix.py` checks structure only; network independence
    of the build, GEMPACK licence validity, and numerical equivalence of solves require a solve check.
-   No run of `provision_wine_prefix.py` itself on the cluster is recorded yet: the recorded solves used a
-   prefix built earlier by the same command.
+   One cluster test of this script has been recorded. It built a fresh prefix from the tested image and
+   passed the structural checks. One annual solve then ran with that prefix. All 37 numeric headers of its
+   updated database (662,801 values) equal the recorded result exactly, including raw land cover (`LCOV`,
+   6,300 cells) and harvested area (`AREA`, 7,200 cells), without the Python land-cover repair. Two
+   character headers (`XXCD`, `XXHS`) differ, so the files are not byte-identical, and the solution file
+   was not compared variable by variable. The source image was unchanged, and the solver left no running
+   process. GEMPACK printed licence warnings during that run. This covers one year. It does not show that
+   the paper's results are reproduced, and it does not establish network independence or licence validity.
