@@ -8,7 +8,7 @@ data the NGFS-PNAS project needs, without relying on the old `ngfs_pnas` checkou
 adapted to this self-contained package. `environment.lock.txt` and `expected_inputs.csv`
 are carried verbatim from `727af0a`.
 
-**Status: public development candidate, not yet verified end to end.**
+**Status:** see [Status in the README](../README.md); the full global replication is not yet verified end to end.
 - Several locked commits in `cluster_setup/REPOSITORIES.lock` and `ngfs_pnas_lock.csv` exist only
   as local candidates and have not yet been published to public GitHub remotes. A fresh remote clone
   cannot retrieve unpublished commits yet.

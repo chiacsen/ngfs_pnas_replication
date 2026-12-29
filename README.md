@@ -4,11 +4,12 @@ Code for the NGFS-PNAS paper: a global GTAP-InVEST run of the NGFS climate scena
 SEALS land-use allocation, ecosystem-service shocks), with ES10/20/30 stress kept in both the full and the clean
 arm, and the paper's GDP tables, figures and tables drawn from that run.
 
-**Status: public development candidate.** The code is public while the replication continues; it is not a
-verified reproduction of the paper. The full global run has not passed end to end (see Validation), so no `computed`
-result here is accepted yet, and the bundled `supplied` tables remain the earlier specification's. Several pinned
-library commits are not yet on a public remote, so a public clone cannot retrieve them yet, and the full model cannot
-be set up from public sources alone.
+**Status: the full global replication is not complete.** The global run of this code has not yet been validated
+from scratch end to end, so no `computed` result is accepted. The bundled `supplied` tables hold the historical,
+submitted specification, whose clean arm is unstressed; this code computes the revised specification, which keeps the
+ES10/20/30 stress in both arms, and the two are not interchangeable. Five of the six pinned library commits in
+`ngfs_pnas_lock.csv` are not yet available on a public remote, and three of those repositories are private, so a
+public clone cannot yet set up the full model.
 
 The modelling assumptions, the parameters that change during a run, and the open sensitivity questions are in
 [docs/assumptions_and_sensitivity.md](docs/assumptions_and_sensitivity.md). No structural sensitivity case there has
@@ -205,8 +206,10 @@ directory with outputs but no manifest is refused as incomplete.
 **Validation status:**
 - **Not yet passed:** the full global run end to end. Its parts are being checked on the cluster one pass at a time
   against the archived maintained run, starting with the baseline chain.
-- **The supplied tables** reproduce the earlier specification's published numbers. They are not evidence that this
-  code's stressed clean-arm results match anything published.
+- **The supplied tables** reproduce the submitted manuscript's numbers: the 29 numbers that the main text states for
+  Figures 2 to 4 agree with the submitted text at their stated precision. This checks stated values, not whole
+  figures. The supplied tables are not evidence that this code's stressed clean-arm results match the submitted
+  results.
 - Development regression checks are kept outside this repository.
 
 ## Files
