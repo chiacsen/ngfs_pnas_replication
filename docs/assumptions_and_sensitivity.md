@@ -102,15 +102,33 @@ reason for the Bangladesh exclusion is not documented in this repository.
 
 ## Economic and physical land
 
-GTAP's land-cover change (`LCOV`) is handed to SEALS for downscaling (`extract_lcov_for_seals`). Where a year's
-updated database carries a negative land-cover cell, `gtappy_file_io.repair_negative_landcover` floors it at 0.01,
-taking the area from the largest donor within the same productive or unmanaged subtotal, so economic land is
-unchanged. The chain is then re-solved from the following year, and a repair in the baseline chain invalidates the
-dependent scenario years from that year (`_repair_and_invalidate_contaminated_years` in `gtap_invest_tasks`).
+GTAP's land-cover change (`LCOV`) is handed to SEALS for downscaling (`extract_lcov_for_seals`). Where a solved year's
+updated database carries a negative land-cover cell, `gtappy_file_io.repair_negative_landcover` raises it to a floor
+of 0.01 and takes the deficit from the largest cover in the same subtotal (productive or unmanaged), or proportionally
+from that subtotal's positive covers when the largest one cannot supply it alone. Each AEZ-region's productive and
+unmanaged subtotals are therefore unchanged, to a relative 1e-6, and the repair refuses when a subtotal cannot absorb
+its deficit. Every repair is recorded in `repaired_landcover.csv` beside the scenario's solves.
 
-The repair is a numerical safeguard, not a model of land conversion: the donor choice is arbitrary within its
-subtotal, and the floor value is not a measured quantity. The land-supply ceiling is a supplied input (`MAXLAND.har`,
-header `MAXL`); its unit consistency with the land-cover data has not been re-verified for this page.
+The repaired database replaces the solved one, and the next year solves from it, so a repair carries into every later
+year of that chain; a repair in the baseline chain also invalidates the dependent scenario years from that year
+(`_repair_and_invalidate_contaminated_years` in `gtap_invest_tasks`). A year with a cell below -1e7 is not accepted as
+repaired: it is re-solved through the escalation ladder. The floor is in the native units of the `LCOV` header. The
+model source labels land cover as hectares without stating a scale, so the floor is not converted to hectares here.
+
+The repair is a numerical safeguard, not a model of land conversion: the donor is chosen by size within its subtotal,
+not by any physical process, and the floor is not a measured quantity. Where a negative cell is large relative to its
+AEZ-region's land, the repaired cover split carries no physical meaning; the run logs such cells. Conserved subtotals,
+agreement between repeated or refined runs, and the replication's accounting checks show that the computation is
+consistent and reproducible. They do not show that the repaired cover splits, or the SEALS maps built from them, are
+physically valid. In one 2024 test with finer solver steps the negative cells remained, so that case gave no sign that
+they are a step-size artefact.
+
+This replication keeps this land specification, unchanged, so that its results stay comparable with the original
+code's. A physically constrained land accounting (for example, non-negative covers with reported unmet demand, or
+revised land equations or base data) is a separate scientific revision and is not part of this replication.
+
+The land-supply ceiling is a supplied input (`MAXLAND.har`, header `MAXL`); its unit consistency with the land-cover
+data has not been re-verified for this page.
 
 ## Elasticities: what actually changes during a run
 
