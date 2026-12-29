@@ -39,13 +39,14 @@ means starting with no existing project outputs, not without external data.
   |---|---|---|
   | hazelbean_dev | `255ec64b26f7d0d1a569ec6a475a563755291c3c` | CC BY-NC-SA 4.0 |
   | seals_dev | `c007e65ee3723d1ea5ef2ce6bf6a05f20adca5c1` | MIT |
-  | gtappy_dev | `3a16f286b4c1efdec3bcff228af244d1dd7d293a` | CC BY-NC-SA 4.0, contributor licence agreement |
+  | gtappy_dev | `e0b8e69a60d22fbba452ec9214100a55b64cc4c5` | CC BY-NC-SA 4.0, contributor licence agreement |
   | global_invest_dev | `325df68485057eae9156ed76472875b2081852d1` | MIT |
-  | gtap_invest_dev | `2af61cce0f0759970bbe6c49b6cb8930b32eff6f` | CC BY-NC-SA 4.0, contributor licence agreement |
+  | gtap_invest_dev | `ef291b9b09a5e48883f4f3d0fd6249baacd9870d` | CC BY-NC-SA 4.0, contributor licence agreement |
   | gtap_invest_viz | `897fe1d2328dc73d2a26460190c596d3936e2cc3` | no licence file in the pinned tree |
 
-  gtap_invest_dev `2af61cce` is `f614b7b0` plus one fix: the cumulative timber cap leaves out the base-year level
-  HAR, the zero anchor of the annual conversion.
+  The pinned libraries check that every year of a separately scheduled policy chain has completed, and read mixed
+  endogenous/exogenous solution variables at their recorded positions. Unit tests and a real solution-file comparison
+  cover these changes; full global execution at these pins is not yet validated.
 - **Python environment:** `cluster_setup/environment.lock.txt`, for every run file, including the figure and table
   runs, which import the pinned stack. Only the drawing functions themselves (`ngfs_pnas_figures.run_paper_figures`,
   `ngfs_pnas_tables.run`), called directly, need no more than NumPy, pandas and matplotlib (`requirements-figures.txt`).

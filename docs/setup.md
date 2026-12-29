@@ -38,9 +38,9 @@ Expected six-library layout under `NGFS_STACK_ROOT` (matching `cluster_setup/REP
 <NGFS_STACK_ROOT>/
   hazelbean/hazelbean_dev/          # 255ec64b26f7d0d1a569ec6a475a563755291c3c (public, CC BY-NC-SA 4.0)
   seals/seals_dev/                  # c007e65ee3723d1ea5ef2ce6bf6a05f20adca5c1 (public, MIT; repo jandrewjohnson/seals)
-  gtappy/gtappy_dev/                # 3a16f286b4c1efdec3bcff228af244d1dd7d293a (private, CC BY-NC-SA 4.0 with contributor licence agreement)
+  gtappy/gtappy_dev/                # e0b8e69a60d22fbba452ec9214100a55b64cc4c5 (private, CC BY-NC-SA 4.0 with contributor licence agreement)
   global_invest/global_invest_dev/  # 325df68485057eae9156ed76472875b2081852d1 (public, MIT)
-  gtap_invest/gtap_invest_dev/      # 2af61cce0f0759970bbe6c49b6cb8930b32eff6f (private, CC BY-NC-SA 4.0 with contributor licence agreement)
+  gtap_invest/gtap_invest_dev/      # ef291b9b09a5e48883f4f3d0fd6249baacd9870d (private, CC BY-NC-SA 4.0 with contributor licence agreement)
   gtap_invest/gtap_invest_viz/      # 897fe1d2328dc73d2a26460190c596d3936e2cc3 (private, no licence file in the pinned tree)
 ```
 
