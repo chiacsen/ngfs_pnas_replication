@@ -39,9 +39,9 @@ means starting with no existing project outputs, not without external data.
   |---|---|---|
   | hazelbean_dev | `255ec64b26f7d0d1a569ec6a475a563755291c3c` | CC BY-NC-SA 4.0 |
   | seals_dev | `c007e65ee3723d1ea5ef2ce6bf6a05f20adca5c1` | MIT |
-  | gtappy_dev | `e0b8e69a60d22fbba452ec9214100a55b64cc4c5` | CC BY-NC-SA 4.0, contributor licence agreement |
+  | gtappy_dev | `0555dea50cce3a9fcd499666ed27651185bcdfca` | CC BY-NC-SA 4.0, contributor licence agreement |
   | global_invest_dev | `1aadd8fdda45563a8ff2d3df43c4936b959dda7a` | MIT |
-  | gtap_invest_dev | `24f94bac925f2908fd435c0f1e2112210f1f225a` | CC BY-NC-SA 4.0, contributor licence agreement |
+  | gtap_invest_dev | `376f0dbc1c91b3315efbdd7d3e13de88dd81f904` | CC BY-NC-SA 4.0, contributor licence agreement |
   | gtap_invest_viz | `897fe1d2328dc73d2a26460190c596d3936e2cc3` | no licence file in the pinned tree |
 
   The pinned libraries check that every year of a separately scheduled policy chain has completed, and read mixed
@@ -70,6 +70,7 @@ values and stops, naming what to fill:
 |---|---|
 | `stack_root` | The directory holding the six pinned libraries (layout in `docs/setup.md`). |
 | `base_data_dir` | The shared `base_data` tree. Not needed to redraw figures or tables. |
+| `gtap_extraction_cache_dir` | Optional. An absolute directory (for example on scratch) for the per-year CSVs extracted from solved GTAP years. Blank keeps them beside each solution file. Use it when the runs tree is read-only or its disk has a file-count quota: inputs are still read in place, and a cached year is reused only if its input files and reader code are unchanged. |
 
 The model's own machine keys (cluster host, scratch, Slurm account) are blank in
 `<project>/input/ngfs_pnas_parameters.csv`; fill them there, or let `cluster_setup/setup_stack.sh` fill both files.

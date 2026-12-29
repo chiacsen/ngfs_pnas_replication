@@ -400,6 +400,12 @@ def create_project(project_name=ngfs_pnas_helpers.PROJECT_NAME):
     ngfs_pnas_helpers.require_global_definitions(code_dir, project_dir)
     p = hb.ProjectFlow(project_dir=project_dir, run_mode='check')
     p.base_data_dir = settings['base_data_dir']
+    # Optional machine setting: extract solved years' CSVs under this root instead of beside each solution file.
+    if settings.get('gtap_extraction_cache_dir'):
+        if not os.path.isabs(settings['gtap_extraction_cache_dir']):
+            raise SystemExit('REFUSING: gtap_extraction_cache_dir = %r is not an absolute path'
+                             % settings['gtap_extraction_cache_dir'])
+        p.gtap_extraction_cache_dir = settings['gtap_extraction_cache_dir']
     p.ngfs_code_dir = code_dir
     p.parameter_definitions_filename = 'ngfs_pnas_parameters.csv'
     p.output_definitions_filename = 'ngfs_pnas_outputs.csv'

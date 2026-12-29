@@ -9,7 +9,8 @@ licensed, copyright (c) 2026 Justin Johnson:
   (the same tasks, order, parents and flags as the `gtap_invest` blocks the original called) and adds the paper
   tasks; `ngfs_service_runs` is imported as `ngfs_pnas_helpers`; `create_project` reads the project directory and
   this machine's settings from `ngfs_pnas_helpers` instead of the environment, and refuses unpinned library code,
-  changed project files and non-global configurations before anything is built; the missing `base_data_dir`
+  changed project files and non-global configurations before anything is built, and passes the optional
+  `gtap_extraction_cache_dir` machine setting to the libraries; the missing `base_data_dir`
   message omits the retired command-line flag; the pollination zone-sector parameter checks
   (`configure_pollination_zone_sector_values`, and `parameter_flag`, formerly `_parameter_flag`) moved unchanged to the first part of
   `ngfs_pnas_helpers.py`; comments are shortened. Every other function body is unchanged;
