@@ -65,7 +65,10 @@ only if it matches. That list is partial, and a route to obtain these files is n
 - **Licensed inputs, obtained separately and never committed:** the GTAP-AEZ database and model release
   (`base_data/gtappy/cge_releases/gtapv7-aez-rd/`), GEMPACK with your own licence, and the tested Wine container
   (`docs/setup.md` gives its sha256). The other inputs are in the shared `base_data` tree;
-  `cluster_setup/expected_inputs.csv` lists each file with its sha256.
+  `cluster_setup/expected_inputs.csv` lists each file with its sha256. The full run checks every listed file before it
+  starts and fetches a missing one through ProjectFlow, keeping it only on a sha256 match; retrieval from a public
+  source is not yet verified working, and the GTAP release and the seven MAgPIE NetCDFs are always placed by hand
+  (`docs/setup.md`, section 2).
 
   That list is partial and many of its files are already derived or preprocessed: a licensed recipient supplies
   that `base_data` tree read-only rather than rebuilding it from raw sources, and most of its source, access and

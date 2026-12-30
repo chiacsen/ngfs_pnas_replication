@@ -308,6 +308,8 @@ def run_project(p):
         p.base_data_dir = os.path.join(p.user_dir, 'Files/base_data')
     p.data_credentials_path = None
     p.input_bucket_name = None
+    # Check and obtain the manifest's base_data inputs before parameter hydration or any task reads base_data.
+    ngfs_pnas_helpers.prepare_base_data_inputs(p)
     # The SEALS processing tile (degrees), which the 3600 sec calibration was fitted on; before the parameters load.
     p.processing_resolution = 1.0
 

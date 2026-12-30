@@ -108,6 +108,21 @@ manifest; no dataset bytes are changed here):
 | `global_invest/terrestrial_carbon/` | 4 | terrestrial carbon, timber | the `base_data` tree |
 | `cartographic/ee/`, `gtap_invest/region_boundaries/` | 6 | region and AEZ zoning | the `base_data` tree |
 
+**How the full run obtains them.** Before its parameters load, `run_project` checks every `base_data` row of
+`cluster_setup/expected_inputs.csv` (itself locked in `ngfs_pnas_lock.csv`) by exact path, letter case and SHA-256.
+- A file present with the recorded bytes is used as it is, with no network access. A file with other bytes stops the
+  run and is never overwritten.
+- A missing file is requested once through ProjectFlow's `p.get_path` (configured shared data roots, then the default
+  cloud bucket) and kept only if its SHA-256 matches. Otherwise the run stops, naming the file, its SHA-256 and where
+  to place it.
+- The 15 GTAP release files and the seven MAgPIE projection NetCDFs (`iams/cell.land_*.nc`) are never requested:
+  place them by hand from your licensed or provider delivery.
+
+Retrieval from a public source is not verified working: anonymous requests to the default bucket have been refused,
+so for now place each missing file by hand at its manifest path under `BASE_DATA` and check the tree with
+`verify_data_requirements.py` (section 3). A private reviewer link for the MAgPIE NetCDFs is proposed but awaits the
+provider's permission and has not been created; if it is, it is supplied with the review materials, not here.
+
 What this does not yet establish:
 - The manifest is partial. A task may resolve a file at run time that is not among these 385. A successful run
   alone does not establish the complete list: a clean-project run, with the inputs it resolves at run time reconciled

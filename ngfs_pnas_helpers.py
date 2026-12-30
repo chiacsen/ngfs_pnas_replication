@@ -1298,6 +1298,75 @@ def require_tasks_running(p, skipped):
     return running
 
 
+INPUT_MANIFEST_PATH = os.path.join(PACKAGE_DIR, 'cluster_setup', 'expected_inputs.csv')
+
+
+def load_input_verifier():
+    """cluster_setup/verify_data_requirements.py, the manifest's validator, loaded as a module."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('verify_data_requirements', os.path.join(PACKAGE_DIR, 'cluster_setup', 'verify_data_requirements.py'))
+    verifier = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verifier)
+    return verifier
+
+
+def prepare_base_data_inputs(p):
+    """Before anything reads base_data, check every base_data row of the locked input manifest by exact case and sha256.
+
+    A missing input is obtained through p.get_path and kept only on a sha256 match. The licensed GTAP release and the
+    MAgPIE land-use NetCDFs are never requested: they are staged by hand. Changed bytes stop the run and are never
+    overwritten. The manifest lists the inputs identified so far, not necessarily every file a run reads.
+    """
+    lock_row = read_lock()[1].get('expected_inputs.csv')
+    if lock_row is None or lock_row['stack_path'] != 'cluster_setup/expected_inputs.csv':
+        raise SystemExit('REFUSING: ngfs_pnas_lock.csv does not lock cluster_setup/expected_inputs.csv.')
+    verify_definition_copies({'expected_inputs.csv': lock_row})
+    verifier = load_input_verifier()
+    rows = [r for r in verifier.read_expected_manifest(INPUT_MANIFEST_PATH) if r['root'].strip() == 'base_data']
+    unhashed = [r['relative_path'] for r in rows if not r['sha256'].strip()]
+    if not rows or unhashed:
+        raise SystemExit('REFUSING: %s lists no base_data inputs, or some without a sha256: %s' % (INPUT_MANIFEST_PATH, unhashed))
+    listings, changed, manual, missing = {}, [], [], []
+    for row in rows:
+        relative_path, expected = row['relative_path'], row['sha256'].strip()
+        target = os.path.join(p.base_data_dir, *relative_path.split('/'))
+        found = verifier.resolve_exact_case(p.base_data_dir, relative_path, listings)
+        if found or os.path.exists(target):   # a name differing only in case exists only on a case-insensitive disk
+            if not found or verifier.file_hashes(found)[1] != expected:
+                changed.append(relative_path)
+        elif relative_path.startswith(RELEASE_PREFIX) or (relative_path.startswith('iams/cell.land_') and relative_path.endswith('.nc')):
+            manual.append('%s (sha256 %s)' % (relative_path, expected))
+        else:
+            missing.append((relative_path, expected, target))
+    if changed:
+        raise SystemExit('REFUSING: these inputs under %s differ from their sha256 or letter case in %s and were not overwritten: %s'
+                         % (p.base_data_dir, INPUT_MANIFEST_PATH, changed))
+    if manual:
+        raise SystemExit('REFUSING: stage these licensed or provider-delivered inputs under %s by hand (docs/setup.md); they are '
+                         'never downloaded:\n  %s' % (p.base_data_dir, '\n  '.join(manual)))
+    staging_dir = os.path.join(p.base_data_dir, '_incoming_ngfs_pnas')
+    for relative_path, expected, target in missing:
+        try:   # base_data_dir is the only local root, so no old project folder or working directory is searched
+            p.get_path(relative_path, possible_dirs=[p.base_data_dir], download_destination_dir=staging_dir)
+        except NameError:
+            pass   # reported below
+        # The file actually on disk decides, not get_path's return value, which can name another path after a download.
+        received = (verifier.resolve_exact_case(staging_dir, relative_path, {})
+                    or verifier.resolve_exact_case(p.base_data_dir, relative_path, {}))
+        actual = received and verifier.file_hashes(received)[1]
+        if actual != expected:
+            if received:
+                os.replace(received, received + '.rejected_' + actual[:12])
+            raise SystemExit('REFUSING: could not obtain base_data/%s with sha256 %s (%s). Searched %s, shared data roots %s '
+                             'and bucket %s. Place the file at %s and rerun.'
+                             % (relative_path, expected, 'received sha256 %s, set aside unused' % actual if received else 'not found',
+                                p.base_data_dir, getattr(p, 'shared_data_dirs', None) or 'none', getattr(p, 'input_bucket_name', None), target))
+        if received != target:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            os.replace(received, target)
+    return p
+
+
 def require_solver_inputs(base_data_dir):
     """Refuse unless the licensed GTAP-AEZ release files listed in cluster_setup/expected_inputs.csv are present with
     their sha256 and, inside a Slurm job, the Wine container and GEMPACK licence file the in-job solve uses exist.
@@ -1305,11 +1374,8 @@ def require_solver_inputs(base_data_dir):
     The container and licence paths are gtappy_utils._run_sc_in_job's; for them only existence is checked (the
     licence is never opened). Outside a Slurm job the solve backend checks its own. Returns what was checked.
     """
-    import importlib.util
-    spec = importlib.util.spec_from_file_location('verify_data_requirements', os.path.join(PACKAGE_DIR, 'cluster_setup', 'verify_data_requirements.py'))
-    verifier = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(verifier)
-    rows = [r for r in verifier.read_expected_manifest(os.path.join(PACKAGE_DIR, 'cluster_setup', 'expected_inputs.csv'))
+    verifier = load_input_verifier()
+    rows = [r for r in verifier.read_expected_manifest(INPUT_MANIFEST_PATH)
             if r['root'].strip() == 'base_data' and r['relative_path'].startswith(RELEASE_PREFIX)]
     listings, bad = {}, []
     for row in rows:
