@@ -114,16 +114,24 @@ manifest; no dataset bytes are changed here):
 `cluster_setup/expected_inputs.csv` (itself locked in `ngfs_pnas_lock.csv`) by exact path, letter case and SHA-256.
 - A file present with the recorded bytes is used as it is, with no network access. A file with other bytes stops the
   run and is never overwritten.
-- A missing file is requested once through ProjectFlow's `p.get_path` (configured shared data roots, then the cloud
-  bucket: the default one without credentials, or the `input_bucket_name` bucket with the service-account key file at
-  `data_credentials_path` when an owner has given you access) and kept only if its SHA-256 matches. Otherwise the run stops, naming the file, its SHA-256 and where
-  to place it.
+- A missing file is obtained in this order, and kept only if its letter case and SHA-256 match the manifest:
+  1. your configured shared data roots, read locally;
+  2. the open base data store at https://data.teemlabs.org, when its latest release catalogues the file with the
+     recorded SHA-256 (a different catalogued version is refused, never substituted);
+  3. for a file the store cannot give exactly, or whose store download fails, ProjectFlow's `p.get_path` cloud bucket
+     route (the default bucket without credentials, or the `input_bucket_name` bucket with the service-account key
+     file at `data_credentials_path` when an owner has given you access), tried until it fails once in a run.
+
+  Store downloads start only when every other missing file is in hand. Otherwise the run stops before them, with
+  counts by cause and the first ten files named with their SHA-256 and where to place them.
 - The 15 GTAP release files and the seven MAgPIE projection NetCDFs (`iams/cell.land_*.nc`) are never requested:
   place them by hand from your licensed or provider delivery.
 
-Retrieval from a public source is not verified working: anonymous requests to the default bucket have been refused,
-so for now place each missing file by hand at its manifest path under `BASE_DATA` and check the tree with
-`verify_data_requirements.py` (section 3). A private reviewer link for the MAgPIE NetCDFs is proposed but awaits the
+Most files cannot be downloaded in their recorded versions yet. On 30 December 2026 the store's latest release
+(2026.12.03.4) held 1 of the 362 files this route may request with the recorded bytes; 20 were catalogued with other
+bytes and 341 were not catalogued at their paths (which does not show they exist nowhere). Anonymous requests to the
+default bucket have been refused. So for now place each missing file by hand at its manifest path under `BASE_DATA`
+and check the tree with `verify_data_requirements.py` (section 3). A private reviewer link for the MAgPIE NetCDFs is proposed but awaits the
 provider's permission and has not been created; if it is, it is supplied with the review materials, not here.
 
 What this does not yet establish:

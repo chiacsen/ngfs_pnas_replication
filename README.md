@@ -95,9 +95,10 @@ run, and a setup from scratch by someone outside the project, have not yet been 
   ```
 - Your own GEMPACK licence file `licen.gem`. It is copied owner-only into the Wine prefix and never into this
   repository.
-- A `base_data` tree holding the files of `cluster_setup/expected_inputs.csv`. There is no working public route for
-  them yet: the default cloud bucket refuses anonymous requests, and the GTAP-AEZ release and the MAgPIE NetCDFs come
-  only from their providers.
+- A `base_data` tree holding the files of `cluster_setup/expected_inputs.csv`. Most of them cannot be downloaded in
+  their recorded versions yet: the open base data store (https://data.teemlabs.org) holds few of them with the
+  recorded bytes, the default cloud bucket refuses anonymous requests, and the GTAP-AEZ release and the MAgPIE
+  NetCDFs come only from their providers.
 - Access from their owners to the private `gtappy_dev` and `gtap_invest_dev`, as a read-only `GITHUB_TOKEN`.
 
 ```bash
@@ -140,7 +141,8 @@ holds, by hand as in Machine settings or with `cluster_setup/setup_config.py --p
 - `setup_stack.sh` refuses a private library it cannot fetch.
 - The run refuses before any task if a listed input is absent or differs:
   - the GTAP release and MAgPIE files are never downloaded and must be placed by hand;
-  - any other missing file is requested through ProjectFlow and kept only on a sha256 match.
+  - any other missing file is looked for in your shared data roots, then in the open base data store, then once
+    through ProjectFlow's cloud bucket route, and kept only on a sha256 match.
 
 ## Machine settings
 

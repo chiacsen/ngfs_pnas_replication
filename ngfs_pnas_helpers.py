@@ -47,6 +47,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 LOCK_PATH = os.path.join(PACKAGE_DIR, 'ngfs_pnas_lock.csv')
@@ -1309,12 +1310,115 @@ def load_input_verifier():
     return verifier
 
 
+# ------------------------------------------------------------------------------------ the current base data store
+
+# Where hazelbean develop (588cd22, base_data_processing.URLS['public']) reads the base data store: openly over HTTPS,
+# no credentials. The store's latest release changes over time, so it is only a candidate source: a file is taken from
+# it only when its catalogue lists exactly the sha256 locked in cluster_setup/expected_inputs.csv.
+BASE_DATA_STORE_URL = 'https://data.teemlabs.org'
+
+
+def _store_request(url, stream=False):
+    """GET url from the base data store; raises on a transport error or an HTTP error status."""
+    import requests
+    response = requests.get(url, stream=stream, timeout=(5, 120 if stream else 30))
+    response.raise_for_status()
+    return response
+
+
+def _describe_store_error(error):
+    """An error as its class and HTTP status only: never its text, which can carry a URL query or a header."""
+    status = getattr(getattr(error, 'response', None), 'status_code', None)
+    return type(error).__name__ + (', HTTP %s' % status if isinstance(status, int) else '')
+
+
+def inspect_base_data_store(wanted, url=BASE_DATA_STORE_URL):
+    """For each (relative_path, locked sha256) in wanted, what the store's latest release offers, without downloading data.
+
+    Returns (release_id or None, {relative_path: (status, detail)}). status is 'exact' (detail: dict of the catalogued
+    file's size, version and release) or a refusal: 'unreachable', 'not_catalogued' (the latest release does not list
+    the path; this does not prove the file exists nowhere), 'not_public', 'not_single_file', or 'different_version'
+    (the catalogue lists other bytes; not proof of a scientific difference, but the locked bytes are required).
+    """
+    try:
+        release_id = _store_request(url + '/_release/latest.json').json()['release']
+        datasets = _store_request('%s/_release/%s.json' % (url, release_id)).json()['datasets']
+    except Exception as e:
+        return None, {path: ('unreachable', 'the release list could not be read (%s)' % _describe_store_error(e)) for path, _ in wanted}
+    result = {}
+    for relative_path, expected in wanted:
+        listed = datasets.get(relative_path)
+        if listed is None:
+            result[relative_path] = ('not_catalogued', 'release %s does not list this path' % release_id)
+            continue
+        if listed.get('tier', 'public') != 'public':
+            result[relative_path] = ('not_public', 'listed on the %s tier' % listed.get('tier'))
+            continue
+        try:
+            entry = _store_request('%s/_catalogue/%s/%s.json' % (url, relative_path, listed['release'])).json()
+            files = entry['files']
+        except Exception as e:
+            result[relative_path] = ('unreachable', 'its catalogue entry could not be read (%s)' % _describe_store_error(e))
+            continue
+        if len(files) != 1 or files[0].get('ref_path') != relative_path or relative_path.endswith('.vrt'):
+            result[relative_path] = ('not_single_file', 'catalogued as %d files' % len(files))
+        elif files[0].get('sha256') != expected:
+            result[relative_path] = ('different_version', 'release %s catalogues sha256 %s (version %s of release %s)'
+                                     % (release_id, files[0].get('sha256'), entry.get('version'), entry.get('release')))
+        else:
+            result[relative_path] = ('exact', dict(size=int(files[0]['size']), version=entry.get('version'), release=entry.get('release')))
+    return release_id, result
+
+
+class _StoreTransferMismatch(RuntimeError):
+    """Our own size or sha256 check failed; its message holds only counts and hashes, so it is passed on as it is."""
+
+
+def fetch_from_base_data_store(relative_path, expected, size, destination_dir, url=BASE_DATA_STORE_URL):
+    """Download one catalogued file into destination_dir/relative_path, kept only when its size and sha256 are the locked ones.
+
+    The bytes go to a unique temporary file beside the destination and are moved into place only after both checks, so
+    a failed or concurrent download never leaves a file that looks whole. Returns the path, or raises RuntimeError
+    naming the failure without the underlying error's text.
+    """
+    target = os.path.join(destination_dir, *relative_path.split('/'))
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    handle, partial = tempfile.mkstemp(dir=os.path.dirname(target), prefix=os.path.basename(target) + '.partial-')
+    try:
+        digest, received = hashlib.sha256(), 0
+        with os.fdopen(handle, 'wb') as out:
+            response = _store_request('%s/%s' % (url, relative_path), stream=True)
+            try:
+                for chunk in response.iter_content(chunk_size=8 * 1024 * 1024):
+                    out.write(chunk)
+                    digest.update(chunk)
+                    received += len(chunk)
+            finally:
+                response.close()
+        if received != size or digest.hexdigest() != expected:
+            raise _StoreTransferMismatch('received %d of %d bytes with sha256 %s, not the locked %s'
+                                         % (received, size, digest.hexdigest(), expected))
+        os.replace(partial, target)
+        return target
+    except _StoreTransferMismatch:
+        raise
+    except Exception as e:
+        raise RuntimeError('the transfer failed (%s)' % _describe_store_error(e)) from None
+    finally:
+        try:
+            os.remove(partial)
+        except FileNotFoundError:
+            pass
+
+
 def prepare_base_data_inputs(p):
     """Before anything reads base_data, check every base_data row of the locked input manifest by exact case and sha256.
 
-    A missing input is obtained through p.get_path and kept only on a sha256 match. The licensed GTAP release and the
-    MAgPIE land-use NetCDFs are never requested: they are staged by hand. Changed bytes stop the run and are never
-    overwritten. The manifest lists the inputs identified so far, not necessarily every file a run reads.
+    A missing input is taken from the current base data store when its catalogue lists the locked sha256, otherwise
+    through the pinned p.get_path route, and is kept only on a sha256 match. Inputs the store cannot provide exactly
+    are tried first, so a run that cannot be completed stops before any large store download. The licensed GTAP
+    release and the MAgPIE land-use NetCDFs are never requested: they are staged by hand. Changed bytes stop the run
+    and are never overwritten. The manifest lists the inputs identified so far, not necessarily every file a run reads.
     """
     lock_row = read_lock()[1].get('expected_inputs.csv')
     if lock_row is None or lock_row['stack_path'] != 'cluster_setup/expected_inputs.csv':
@@ -1344,26 +1448,140 @@ def prepare_base_data_inputs(p):
         raise SystemExit('REFUSING: stage these licensed or provider-delivered inputs under %s by hand (docs/setup.md); they are '
                          'never downloaded:\n  %s' % (p.base_data_dir, '\n  '.join(manual)))
     staging_dir = os.path.join(p.base_data_dir, '_incoming_ngfs_pnas')
-    for relative_path, expected, target in missing:
-        try:   # base_data_dir is the only local root, so no old project folder or working directory is searched
-            p.get_path(relative_path, possible_dirs=[p.base_data_dir], download_destination_dir=staging_dir)
-        except NameError:
-            pass   # reported below
-        # The file actually on disk decides, not get_path's return value, which can name another path after a download.
-        received = (verifier.resolve_exact_case(staging_dir, relative_path, {})
-                    or verifier.resolve_exact_case(p.base_data_dir, relative_path, {}))
-        actual = received and verifier.file_hashes(received)[1]
-        if actual != expected:
-            if received:
-                os.replace(received, received + '.rejected_' + actual[:12])
-            raise SystemExit('REFUSING: could not obtain base_data/%s with sha256 %s (%s). Searched %s, shared data roots %s '
-                             'and bucket %s. Place the file at %s and rerun.'
-                             % (relative_path, expected, 'received sha256 %s, set aside unused' % actual if received else 'not found',
-                                p.base_data_dir, getattr(p, 'shared_data_dirs', None) or 'none', getattr(p, 'input_bucket_name', None), target))
+    if not missing:
+        return p
+
+    def keep(received, target):
         if received != target:
             os.makedirs(os.path.dirname(target), exist_ok=True)
             os.replace(received, target)
+
+    # 1. Configured shared roots, read locally for every missing input: no network, and one absent file never stops
+    # another from being cached. A shared copy is read only; other bytes there are reported and left alone.
+    notes, still_missing = {}, []
+    for relative_path, expected, target in missing:
+        copied = copy_from_shared_roots(relative_path, expected, getattr(p, 'shared_data_dirs', None) or [], staging_dir, verifier)
+        if copied[0]:
+            keep(copied[0], target)
+        else:
+            notes[relative_path] = copied[1]
+            still_missing.append((relative_path, expected, target))
+    if not still_missing:
+        return p
+    missing = still_missing
+
+    # 2. What the current store offers, catalogue only.
+    release_id, offers = inspect_base_data_store([(path, expected) for path, expected, _ in missing])
+    print ('Base data store %s, release %s: %s' % (BASE_DATA_STORE_URL, release_id or 'unread', ', '.join(
+        '%d %s' % (n, s) for s, n in sorted(_count([offers[path][0] for path, _, _ in missing]).items()))))
+
+    # 3. The pinned get_path route (legacy bucket) is probed at most until it fails once in this run: one failure
+    # stands for the rest, since each call costs a network check and a bucket request.
+    pinned = {'open': True}
+
+    def try_pinned(relative_path, expected):
+        if not pinned['open']:
+            return None, 'not tried after an earlier failure in this run'
+        try:
+            p.get_path(relative_path, possible_dirs=[p.base_data_dir], download_destination_dir=staging_dir)
+        except NameError:
+            pass
+        received = (verifier.resolve_exact_case(staging_dir, relative_path, {})
+                    or verifier.resolve_exact_case(p.base_data_dir, relative_path, {}))
+        actual = received and verifier.file_hashes(received)[1]
+        if actual == expected:
+            return received, None
+        pinned['open'] = False
+        if received:
+            os.replace(received, received + '.rejected_' + actual[:12])
+            return None, 'gave sha256 %s, set aside unused' % actual
+        return None, 'found nothing'
+
+    failures = []   # (relative_path, expected, target, reason)
+    exact = [m for m in missing if offers[m[0]][0] == 'exact']
+    for relative_path, expected, target in [m for m in missing if offers[m[0]][0] != 'exact']:
+        status, detail = offers[relative_path]
+        received, pinned_note = try_pinned(relative_path, expected)
+        if received:
+            keep(received, target)
+        else:
+            failures.append((relative_path, expected, target, 'store %s (%s); pinned route %s' % (status, detail, pinned_note)))
+    # 4. Store downloads only when everything else is in hand, so a run that cannot complete stops before them.
+    started = 0
+    if not failures:
+        for relative_path, expected, target in exact:
+            started += 1
+            try:
+                keep(fetch_from_base_data_store(relative_path, expected, offers[relative_path][1]['size'], staging_dir), target)
+                continue
+            except RuntimeError as e:
+                store_note = 'listed with the locked sha256, but %s' % e
+            received, pinned_note = try_pinned(relative_path, expected)
+            if received:
+                keep(received, target)
+                continue
+            failures.append((relative_path, expected, target, 'store %s; pinned route %s' % (store_note, pinned_note)))
+            break
+    if failures:
+        raise SystemExit(_summarize_input_failures(p, failures, notes, len(exact) - started, offers))
     return p
+
+
+def copy_from_shared_roots(relative_path, expected, shared_roots, staging_dir, verifier):
+    """Copy relative_path from the first configured shared root holding it with the locked sha256, into staging_dir.
+
+    Returns (path in staging_dir, None), or (None, note) when no root holds the locked bytes. The shared copy is only read.
+    """
+    seen = []
+    for root in shared_roots:
+        if not os.path.isdir(root):
+            continue
+        found = verifier.resolve_exact_case(root, relative_path, {})
+        if not found:
+            continue
+        actual = verifier.file_hashes(found)[1]
+        if actual != expected:
+            seen.append('sha256 %s' % actual[:12])
+            continue
+        target = os.path.join(staging_dir, *relative_path.split('/'))
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        handle, partial = tempfile.mkstemp(dir=os.path.dirname(target), prefix=os.path.basename(target) + '.partial-')
+        try:
+            with os.fdopen(handle, 'wb') as out, open(found, 'rb') as source:
+                shutil.copyfileobj(source, out, 8 * 1024 * 1024)
+            if verifier.file_hashes(partial)[1] != expected:   # the copy itself is checked, not only the source
+                seen.append('copy did not match')
+                continue
+            os.replace(partial, target)
+            return target, None
+        finally:
+            try:
+                os.remove(partial)
+            except FileNotFoundError:
+                pass
+    return None, ('shared roots hold other bytes (%s)' % ', '.join(seen)) if seen else None
+
+
+def _summarize_input_failures(p, failures, notes, not_started, offers, examples=10):
+    """A refusal message bounded in length: counts by cause, then the first few inputs in full."""
+    lines = []
+    for relative_path, expected, target, reason in failures[:examples]:
+        shared = notes.get(relative_path)
+        lines.append('base_data/%s with sha256 %s: %s%s. Place it at %s.'
+                     % (relative_path, expected, reason, '; ' + shared if shared else '', target))
+    counts = _count([offers[f[0]][0] for f in failures])
+    return ('REFUSING: could not obtain %d input(s) (by current store status: %s). Searched %s and shared data roots %s '
+            'first; nothing was overwritten; %d store download(s) not started. %s:\n  %s'
+            % (len(failures), ', '.join('%d %s' % (n, s) for s, n in sorted(counts.items())), p.base_data_dir,
+               getattr(p, 'shared_data_dirs', None) or 'none', not_started,
+               'First %d' % examples if len(failures) > examples else 'All', '\n  '.join(lines)))
+
+
+def _count(values):
+    counts = {}
+    for value in values:
+        counts[value] = counts.get(value, 0) + 1
+    return counts
 
 
 def require_solver_inputs(base_data_dir):
