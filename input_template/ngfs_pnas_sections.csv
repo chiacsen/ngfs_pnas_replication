@@ -1,9 +1,0 @@
-section,sort_order,description
-GDP and Welfare,1,Real GDP growth deviations and welfare impacts (Equivalent Variation) across regions and NGFS scenarios.
-Output and Prices,2,Production quantities and prices by sector and region. Shows HOW the economy adjusts to climate and nature shocks.
-Factor Markets,3,Returns to production factors (capital rental rates and factor prices) and factor reallocation across sectors.
-Land Use,4,Land cover allocation across uses (cropland/forest/grassland/other natural) by region and agro-ecological zone.
-Trade,5,Bilateral trade flows (exports and imports) showing how trade patterns shift in response to shocks.
-Prices,6,Domestic supply prices and private expenditure patterns showing price transmission of shocks through the economy.
-SEALS Spatial,7,Land-use change maps and transition analysis from the SEALS 300m spatial allocation model. Shows WHERE land changes occur.
-Analysis,8,Cross-variable risk analysis: natural capital dependency and regional vulnerability to nature-related shocks.

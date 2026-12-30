@@ -13,7 +13,8 @@ ES10/20/30 stress in both arms, and the two are not interchangeable.
 (<https://github.com/chiacsen/ngfs_pnas_replication/tree/fix/extraction-cache-pins>). A branch you can clone is not
 a validated release. Of the five libraries pinned in `ngfs_pnas_lock.csv`, `hazelbean_dev` and `seals_dev` are public
 at their pinned commits; `gtappy_dev` and `gtap_invest_dev` are private repositories, so their pinned commits need
-access from their owners; and the `global_invest_dev` pin is not yet published. Every run file, including the figure
+access from their owners; and the `global_invest_dev` pin is published on its
+branch `fix/erosion-damage-coefficient` (not merged, not a release). Every run file, including the figure
 and table runs, checks all five at startup, so a public clone alone cannot set up either way to run. The paper's
 figures and tables come from this repository's own modules; the general model report is not part of it.
 
@@ -277,7 +278,7 @@ directory with outputs but no manifest is refused as incomplete.
 | `ngfs_pnas_gdp_tables.py`, `ngfs_pnas_si_figures.py`, `ngfs_pnas_figures.py`, `ngfs_pnas_tables.py` | The GDP extraction, the SI data and the renderers. |
 | `ngfs_pnas_helpers.py` | Startup checks (placement, settings, pins, locked files, global configuration) and single-stage run selections. |
 | `ngfs_pnas_lock.csv` | The five library pins and the sha256 of every locked definition and project module. |
-| `input_template/` | Scenario, ES stress, parameter, output and figure definitions, and the machine settings template. |
+| `input_template/` | Scenario, ES stress, parameter and output definitions, and the machine settings template. |
 | `paper_figures/`, `paper_tables/` | The supplied tables and images, with their inventories and provenance. |
 | `cluster_setup/`, `docs/setup.md` | Staging the pinned stack, the Wine prefix and the data checks on a cluster. |
 | `docs/assumptions_and_sensitivity.md` | Assumptions, effective parameters and proposed (unrun) sensitivity cases. |

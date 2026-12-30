@@ -3,8 +3,8 @@
 **Derived material.** From `ngfs_pnas` at commit 727af0a3ef12e5431fedd32226bc7cdeb24c50f8, which is MIT
 licensed, copyright (c) 2026 Justin Johnson:
 - copied unchanged from its `input_template/` into `input_template/`: the `ngfs_pnas_*` scenarios, ES stress,
-  parameters, outputs, figures, sections and figure-descriptions files, `cmf/policy_noclimate.cmf` and
-  `raw_dependencies/*.csv`;
+  parameters and outputs files, `cmf/policy_noclimate.cmf` and `raw_dependencies/*.csv` (its figures, sections and
+  figure-descriptions files fed only the general model report and are not included);
 - adapted: `run_ngfs_pnas.py`, from its `run_ngfs_pnas.py`. `build_task_tree` registers each library task explicitly
   (the same tasks, order, parents and flags as the `gtap_invest` blocks the original called, except the general model
   report block, which is left out so the paper needs no visualization library) and adds the paper tasks;

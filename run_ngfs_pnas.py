@@ -409,9 +409,6 @@ def create_project(project_name=ngfs_pnas_helpers.PROJECT_NAME):
     p.ngfs_code_dir = code_dir
     p.parameter_definitions_filename = 'ngfs_pnas_parameters.csv'
     p.output_definitions_filename = 'ngfs_pnas_outputs.csv'
-    p.figure_definitions_filename = 'ngfs_pnas_figures.csv'
-    p.section_definitions_filename = 'ngfs_pnas_sections.csv'
-    p.figure_descriptions_filename = 'ngfs_pnas_figure_descriptions.md'
     # run_scope in the project parameters picks the scenarios file, so a small project stays small in every stage.
     from ngfs_pnas_helpers import configured_scenarios_filename
     p.scenario_definitions_filename = configured_scenarios_filename(code_dir, project_dir)
