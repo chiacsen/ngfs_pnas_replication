@@ -296,7 +296,7 @@ def run_project(p):
                 % (supplied, os.path.join(p.user_dir, 'Files/base_data')))
     else:
         p.base_data_dir = os.path.join(p.user_dir, 'Files/base_data')
-    # The machine settings create_project read, or None (hazelbean's default bucket, without credentials).
+    # As create_project set them from the machine settings; None means hazelbean's default bucket, without credentials.
     p.data_credentials_path = getattr(p, 'data_credentials_path', None) or None
     p.input_bucket_name = getattr(p, 'input_bucket_name', None) or None
     # Check and obtain the manifest's base_data inputs before parameter hydration or any task reads base_data.
@@ -407,12 +407,16 @@ def create_project(project_name=ngfs_pnas_helpers.PROJECT_NAME):
             raise SystemExit('REFUSING: gtap_extraction_cache_dir = %r is not an absolute path'
                              % settings['gtap_extraction_cache_dir'])
         p.gtap_extraction_cache_dir = settings['gtap_extraction_cache_dir']
-    # Optional machine settings for the existing ProjectFlow cloud fallback that obtains a missing listed input (still
-    # kept only on a sha256 match): a bucket an owner gave you access to, and the path of your own credentials file for
-    # it, which is checked to exist and never opened here. Blank keeps hazelbean's default bucket, without credentials.
+    # Optional machine settings: the bucket a missing listed input is requested from, and a service-account key file
+    # for it (checked to exist, not opened). Blank bucket: hazelbean's default. A bucket other than the default needs the
+    # key file, because hazelbean requests without credentials from its default bucket only.
     if settings.get('input_bucket_name'):
         if any(c.isspace() or c == '/' for c in settings['input_bucket_name']):
             raise SystemExit('REFUSING: input_bucket_name = %r is not a bucket name' % settings['input_bucket_name'])
+        if not settings.get('data_credentials_path') and settings['input_bucket_name'] != ngfs_pnas_helpers.DEFAULT_INPUT_BUCKET:
+            raise SystemExit('REFUSING: input_bucket_name = %r needs data_credentials_path: without a service-account key '
+                             'file the pinned hazelbean requests from %s instead' % (settings['input_bucket_name'],
+                                                                                     ngfs_pnas_helpers.DEFAULT_INPUT_BUCKET))
         p.input_bucket_name = settings['input_bucket_name']
     if settings.get('data_credentials_path'):
         if not os.path.isabs(settings['data_credentials_path']) or not os.path.isfile(settings['data_credentials_path']):

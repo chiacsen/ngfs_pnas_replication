@@ -59,6 +59,8 @@ PARAMETERS = 'ngfs_pnas_parameters.csv'
 # values are this machine's. Science settings are not here; they stay in the locked definitions.
 MACHINE_PARAMETERS = 'ngfs_pnas_machine_parameters.csv'
 EDITABLE_PARAMETERS = (MACHINE_PARAMETERS,)
+# The bucket the pinned hazelbean (cloud_utils.download_google_cloud_blob) uses for any request without credentials.
+DEFAULT_INPUT_BUCKET = 'gtap_invest_seals_2023_04_21'
 LIBRARY_MODULES = {'hazelbean_dev': 'hazelbean', 'seals_dev': 'seals', 'gtappy_dev': 'gtappy',
                    'global_invest_dev': 'global_invest', 'gtap_invest_dev': 'gtap_invest'}
 # The project's own modules, locked by sha256: run_ngfs_pnas.py (adapted from ngfs_pnas at SOURCE_COMMIT; its docstring
