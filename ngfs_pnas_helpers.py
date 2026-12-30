@@ -508,6 +508,9 @@ def computed_chain_dirs(p):
 def configure_computed_sources(p):
     """Point the GDP extraction at this project's own baseline and 20 chains, and nothing outside the project.
 
+    Each of the 21 directories, and every entry already under it, must be a regular in-project path resolving
+    inside this project: symbolic links (including nested links) and outside paths are refused before traversal.
+
     The base-year GDP is the baseline's own base-year SUM file where the baseline wrote one; otherwise this
     project's first current_policies just_es year, whose sha256 is recorded when the task runs (it is this run's
     own file, so there is no earlier value to compare it with).
@@ -518,6 +521,8 @@ def configure_computed_sources(p):
     if os.path.commonpath([root, project]) != project:
         raise SystemExit('REFUSING: the gtap_runs directory %s is outside this project %s' % (root, project))
     chains = computed_chain_dirs(p)
+    for name in [os.path.join(root, 'baseline_ignore_dependencies')] + [d for pair in chains.values() for d in pair]:
+        refuse_outside_project(name, project)
     p.paper_results_target = COMPUTED_TARGET
     p.paper_results_specification = COMPUTED_TARGET
     p.paper_results_baseline_dir = os.path.join(root, 'baseline_ignore_dependencies')
@@ -532,6 +537,47 @@ def configure_computed_sources(p):
         p.paper_results_baseline_base_gdp_path = reference
         p.paper_results_baseline_base_gdp_sha256 = ngfs_pnas_gdp_tables.sha256_file(reference)
     return p
+
+
+def refuse_outside_project(path, project):
+    """Refuse `path`, any link along it under `project`, or any entry under it that is a symlink or leaves `project`.
+
+    Computed economic outputs must be regular in-project files and directories (never symbolic links, including nested
+    links). `path` and its ancestors under `project` are checked before any traversal so an outside or linked root is
+    never walked. A missing future output directory inside `project` passes.
+    """
+    project_real = os.path.realpath(project)
+    if os.path.islink(path):
+        raise SystemExit('REFUSING: computed output path %s is a symbolic link (resolves to %s); links are not allowed under %s'
+                         % (path, os.path.realpath(path), project_real))
+    path_real = os.path.realpath(path)
+    if os.path.commonpath([path_real, project_real]) != project_real:
+        raise SystemExit('REFUSING: %s resolves to %s, outside this project %s'
+                         % (path, path_real, project_real))
+    # Reject any symlinked ancestor component between project and path before traversal
+    cur = os.path.abspath(path)
+    while True:
+        if os.path.islink(cur):
+            raise SystemExit('REFUSING: computed output ancestor %s is a symbolic link (resolves to %s); links are not allowed under %s'
+                             % (cur, os.path.realpath(cur), project_real))
+        if os.path.realpath(cur) == project_real:
+            break
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    if not os.path.exists(path):
+        return
+    for parent, dirnames, filenames in os.walk(path, followlinks=False):
+        for name in sorted(dirnames) + sorted(filenames):
+            entry = os.path.join(parent, name)
+            if os.path.islink(entry):
+                raise SystemExit('REFUSING: computed output entry %s is a symbolic link (resolves to %s); links are not allowed under %s'
+                                 % (entry, os.path.realpath(entry), project_real))
+            entry_real = os.path.realpath(entry)
+            if os.path.commonpath([entry_real, project_real]) != project_real:
+                raise SystemExit('REFUSING: %s resolves to %s, outside this project %s'
+                                 % (entry, entry_real, project_real))
 
 
 def configure_s3_6_sources(p, lcov_path, map_dir):

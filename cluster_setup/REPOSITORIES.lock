@@ -11,5 +11,5 @@ hazelbean_dev        jandrewjohnson/hazelbean_dev        develop                
 seals_dev            jandrewjohnson/seals                fix/project-aoi-column-20261228        c007e65ee3723d1ea5ef2ce6bf6a05f20adca5c1  public
 gtappy_dev           jandrewjohnson/gtappy_dev           fix/extraction-cache                   0555dea50cce3a9fcd499666ed27651185bcdfca  private
 global_invest_dev    NatCapTEEMs/global_invest_dev       fix/erosion-damage-coefficient         1aadd8fdda45563a8ff2d3df43c4936b959dda7a  public
-gtap_invest_dev      jandrewjohnson/gtap_invest_dev      fix/extraction-cache                   01266b18cae7b5a91972e6009c5474f2962a9d71  private
+gtap_invest_dev      jandrewjohnson/gtap_invest_dev      fix/extraction-cache                   b5fed7f7a178c8c219819202603ffc262fb5bbec  private
 gtap_invest_viz      jandrewjohnson/gtap_invest_viz      fix/clean-es-reporting-20261110        897fe1d2328dc73d2a26460190c596d3936e2cc3  private

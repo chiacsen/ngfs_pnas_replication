@@ -41,7 +41,7 @@ means starting with no existing project outputs, not without external data.
   | seals_dev | `c007e65ee3723d1ea5ef2ce6bf6a05f20adca5c1` | MIT |
   | gtappy_dev | `0555dea50cce3a9fcd499666ed27651185bcdfca` | CC BY-NC-SA 4.0, contributor licence agreement |
   | global_invest_dev | `1aadd8fdda45563a8ff2d3df43c4936b959dda7a` | MIT |
-  | gtap_invest_dev | `01266b18cae7b5a91972e6009c5474f2962a9d71` | CC BY-NC-SA 4.0, contributor licence agreement |
+  | gtap_invest_dev | `b5fed7f7a178c8c219819202603ffc262fb5bbec` | CC BY-NC-SA 4.0, contributor licence agreement |
   | gtap_invest_viz | `897fe1d2328dc73d2a26460190c596d3936e2cc3` | no licence file in the pinned tree |
 
   The pinned libraries check that every year of a separately scheduled policy chain has completed, and read mixed

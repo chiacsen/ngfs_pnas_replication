@@ -40,7 +40,7 @@ Expected six-library layout under `NGFS_STACK_ROOT` (matching `cluster_setup/REP
   seals/seals_dev/                  # c007e65ee3723d1ea5ef2ce6bf6a05f20adca5c1 (public, MIT; repo jandrewjohnson/seals)
   gtappy/gtappy_dev/                # 0555dea50cce3a9fcd499666ed27651185bcdfca (private, CC BY-NC-SA 4.0 with contributor licence agreement)
   global_invest/global_invest_dev/  # 1aadd8fdda45563a8ff2d3df43c4936b959dda7a (public, MIT)
-  gtap_invest/gtap_invest_dev/      # 01266b18cae7b5a91972e6009c5474f2962a9d71 (private, CC BY-NC-SA 4.0 with contributor licence agreement)
+  gtap_invest/gtap_invest_dev/      # b5fed7f7a178c8c219819202603ffc262fb5bbec (private, CC BY-NC-SA 4.0 with contributor licence agreement)
   gtap_invest/gtap_invest_viz/      # 897fe1d2328dc73d2a26460190c596d3936e2cc3 (private, no licence file in the pinned tree)
 ```
 
