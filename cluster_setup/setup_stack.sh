@@ -302,6 +302,70 @@ eval "$("$MM" shell hook -s bash)"
 micromamba activate "$ENV_NAME"
 [ "$(cd "$CONDA_PREFIX" && pwd -P)" = "$(cd "$ENV_DIR" && pwd -P)" ] \
   || die "activated environment is $CONDA_PREFIX, expected $ENV_DIR"
+# The environment must hold exactly the locked packages (name, version, build), whether it was just created or
+# already existed under ENV_NAME. Reads ENV_DIR/conda-meta/*.json only, with the bootstrap Python in isolated mode,
+# before any build or settings write. Conda metadata does not prove binary integrity or the absence of pip installs.
+"$BOOTSTRAP_PYTHON" -I -S - "$TOOLS/environment.lock.txt" "$ENV_DIR/conda-meta" <<'ENVCHECK' \
+  || die "environment $ENV_DIR does not match environment.lock.txt (above). Remove it or choose another ENV_NAME; nothing was built."
+import json, os, sys
+lock_path, meta_dir = sys.argv[1], sys.argv[2]
+
+def explicit_identity(line):
+    # name=version=build, or an explicit package URL .../name-version-build.conda|.tar.bz2[#hash]
+    if '://' in line or line.startswith('file:'):
+        stem = line.split('#', 1)[0].rstrip('/').rsplit('/', 1)[-1]
+        for ext in ('.conda', '.tar.bz2'):
+            if stem.endswith(ext):
+                parts = stem[:-len(ext)].rsplit('-', 2)
+                return tuple(parts) if len(parts) == 3 and all(parts) else None
+        return None
+    parts = line.split('=')
+    return tuple(parts) if len(parts) == 3 and all(parts) else None
+
+locked, problems = {}, []
+for n, raw in enumerate(open(lock_path, encoding='utf-8'), 1):
+    line = raw.split('  #', 1)[0].strip() if '://' not in raw else raw.strip()
+    if not line or line.startswith('#') or line.startswith('@'):
+        continue
+    ident = explicit_identity(line)
+    if ident is None:
+        problems.append('lock line %d is not name=version=build or an explicit package URL: %r' % (n, raw.strip()))
+    elif ident[0] in locked:
+        problems.append('lock names %s twice' % ident[0])
+    else:
+        locked[ident[0]] = ident
+if not os.path.isdir(meta_dir):
+    sys.exit('no conda-meta directory at %s' % meta_dir)
+installed, malformed = {}, []
+for name in sorted(os.listdir(meta_dir)):
+    if not name.endswith('.json'):
+        continue
+    try:
+        with open(os.path.join(meta_dir, name), encoding='utf-8') as f:
+            record = json.load(f)
+        ident = tuple(str(record[k]) for k in ('name', 'version', 'build'))
+    except (ValueError, KeyError, TypeError, OSError) as error:
+        malformed.append('%s: %s' % (name, error.__class__.__name__))
+        continue
+    if not all(ident) or name != '%s-%s-%s.json' % ident:
+        malformed.append('%s: record says %s' % (name, '='.join(ident)))
+    elif ident[0] in installed:
+        malformed.append('%s: second record for %s' % (name, ident[0]))
+    else:
+        installed[ident[0]] = ident
+missing = sorted(set(locked) - set(installed))
+extra = sorted(set(installed) - set(locked))
+differ = sorted(k for k in set(locked) & set(installed) if locked[k] != installed[k])
+for label, items in (('lock problem', problems), ('malformed or duplicate record', malformed),
+                     ('missing', missing), ('not in the lock', ['='.join(installed[k]) for k in extra]),
+                     ('differs', ['%s: installed %s, locked %s' % (k, '='.join(installed[k][1:]), '='.join(locked[k][1:])) for k in differ])):
+    for item in items:
+        print('  %s: %s' % (label, item), file=sys.stderr)
+if problems or malformed or missing or extra or differ or not locked:
+    sys.exit('environment check REFUSED: %d lock problems, %d malformed, %d missing, %d extra, %d differ'
+             % (len(problems), len(malformed), len(missing), len(extra), len(differ)))
+print('  environment matches environment.lock.txt: %d packages (name, version, build)' % len(locked))
+ENVCHECK
 HELPER_PYTHON=$(command -v python)
 echo "  python: $HELPER_PYTHON ($("$HELPER_PYTHON" -V 2>&1))"
 
