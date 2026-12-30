@@ -9,11 +9,11 @@ from scratch end to end, so no `computed` result is accepted. The bundled `suppl
 submitted specification, whose clean arm is unstressed; this code computes the revised specification, which keeps the
 ES10/20/30 stress in both arms, and the two are not interchangeable.
 
-**Access.** The reviewed code is the `fix/extraction-cache-pins` branch of this repository
-(<https://github.com/chiacsen/ngfs_pnas_replication/tree/fix/extraction-cache-pins>). A branch you can clone is not
-a validated release. Of the five libraries pinned in `ngfs_pnas_lock.csv`, `hazelbean_dev` and `seals_dev` are public
-at their pinned commits; `gtappy_dev` and `gtap_invest_dev` are private repositories, so their pinned commits need
-access from their owners; and the `global_invest_dev` pin is published on its
+**Access.** The current code is the `feature/paper-serial-chain-setup` branch of this repository
+(<https://github.com/chiacsen/ngfs_pnas_replication/tree/feature/paper-serial-chain-setup>). A branch you can clone is
+not a validated release. Of the five libraries pinned in `ngfs_pnas_lock.csv`, `hazelbean_dev` and `seals_dev` are
+public at their pinned commits; `gtappy_dev` and `gtap_invest_dev` are private repositories, so their pinned commits
+need access from their owners; and the `global_invest_dev` pin is published on its
 branch `fix/erosion-damage-coefficient` (not merged, not a release). Every run file, including the figure
 and table runs, checks all five at startup, so a public clone alone cannot set up either way to run. The paper's
 figures and tables come from this repository's own modules; the general model report is not part of it.
