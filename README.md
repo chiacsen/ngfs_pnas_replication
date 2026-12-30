@@ -7,9 +7,14 @@ arm, and the paper's GDP tables, figures and tables drawn from that run.
 **Status: the full global replication is not complete.** The global run of this code has not yet been validated
 from scratch end to end, so no `computed` result is accepted. The bundled `supplied` tables hold the historical,
 submitted specification, whose clean arm is unstressed; this code computes the revised specification, which keeps the
-ES10/20/30 stress in both arms, and the two are not interchangeable. Five of the six pinned library commits in
-`ngfs_pnas_lock.csv` are not yet available on a public remote, and three of those repositories are private, so a
-public clone cannot yet set up the full model.
+ES10/20/30 stress in both arms, and the two are not interchangeable.
+
+**Access.** The reviewed code is the `fix/extraction-cache-pins` branch of this repository
+(<https://github.com/chiacsen/ngfs_pnas_replication/tree/fix/extraction-cache-pins>). A branch you can clone is not
+a validated release. Of the six libraries pinned in `ngfs_pnas_lock.csv`, `hazelbean_dev` and `seals_dev` are public
+at their pinned commits; `gtappy_dev`, `gtap_invest_dev` and `gtap_invest_viz` are private repositories, so their
+pinned commits need access from their owners; and the `global_invest_dev` pin is not yet published. Every run file,
+including the figure and table runs, imports all six, so a public clone alone cannot set up either way to run.
 
 The modelling assumptions, the parameters that change during a run, and the open sensitivity questions are in
 [docs/assumptions_and_sensitivity.md](docs/assumptions_and_sensitivity.md). No structural sensitivity case there has
@@ -30,7 +35,12 @@ been run.
 `input_template/` holds definitions and configuration (scenarios, ES stress, parameters, outputs, figures, the
 machine settings template), not data. Both ways still need the external inputs listed below: the pinned libraries,
 and for the full model the `base_data` tree, the licensed GTAP data, GEMPACK and the Wine container. "From scratch"
-means starting with no existing project outputs, not without external data.
+means the full run rebuilds every model output from those documented external inputs, starting with no existing
+project outputs; it does not mean without external data. The run consumes the calibrated and preprocessed files in
+`base_data` as supplied and does not rebuild their upstream preprocessing or calibration; they are inputs, not
+outputs of an earlier NGFS-PNAS project. `cluster_setup/verify_data_requirements.py` checks supplied files against
+the sha256 identities recorded in `cluster_setup/expected_inputs.csv`, so an independently regenerated file passes
+only if it matches. That list is partial, and a route to obtain these files is not yet documented.
 
 ## Prerequisites and licences
 
