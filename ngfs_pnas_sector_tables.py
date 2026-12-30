@@ -41,7 +41,10 @@ S8_COMPONENTS = {
 }
 S8_DERIVED = {'exports_total': ('Exports+IntnlMargins', 'qfobxw+qstxw', 1), 'gdp': ('GDP', 'qgdp', 1)}
 CHAIN_LINKED = 'chain-linked percent change of the 2050 level vs the baseline (not an additive contribution)'
-RELATIVE_TOLERANCE = 1e-5          # float32 HAR values summed over many cells
+# Source consistency of float32 HAR sums, per region: |a - b| <= 1e-6 * |b| + 1e-6 (million USD). Not a tolerance on
+# results; the held 2023 sources differ by at most 4.8e-8 relative.
+RELATIVE_TOLERANCE = 1e-6
+ABSOLUTE_TOLERANCE = 1e-6
 
 
 def read_sum_har(path, open_har=None):
@@ -75,7 +78,7 @@ def read_export_weights(basedata_path, open_har=None):
 
 def _close(a, b):
     a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
-    return a.shape == b.shape and np.allclose(a, b, rtol=RELATIVE_TOLERANCE, atol=1e-6 * max(1.0, np.abs(b).max()))
+    return a.shape == b.shape and np.allclose(a, b, rtol=RELATIVE_TOLERANCE, atol=ABSOLUTE_TOLERANCE)
 
 
 def check_export_weights(gdpe, exports_by_region, margins_by_region, source):
