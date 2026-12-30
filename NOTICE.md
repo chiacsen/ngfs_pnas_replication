@@ -10,7 +10,8 @@ licensed, copyright (c) 2026 Justin Johnson:
   tasks; `ngfs_service_runs` is imported as `ngfs_pnas_helpers`; `create_project` reads the project directory and
   this machine's settings from `ngfs_pnas_helpers` instead of the environment, and refuses unpinned library code,
   changed project files and non-global configurations before anything is built, and passes the optional
-  `gtap_extraction_cache_dir` machine setting to the libraries; the missing `base_data_dir`
+  `gtap_extraction_cache_dir` machine setting to the libraries; `run_project` sets `base_year_lcov_source` to
+  `release_database`, the 2023 land cover SEALS starts from; the missing `base_data_dir`
   message omits the retired command-line flag; the pollination zone-sector parameter checks
   (`configure_pollination_zone_sector_values`, and `parameter_flag`, formerly `_parameter_flag`) moved unchanged to the first part of
   `ngfs_pnas_helpers.py`; comments are shortened. Every other function body is unchanged;

@@ -41,7 +41,7 @@ means starting with no existing project outputs, not without external data.
   | seals_dev | `c007e65ee3723d1ea5ef2ce6bf6a05f20adca5c1` | MIT |
   | gtappy_dev | `0555dea50cce3a9fcd499666ed27651185bcdfca` | CC BY-NC-SA 4.0, contributor licence agreement |
   | global_invest_dev | `1aadd8fdda45563a8ff2d3df43c4936b959dda7a` | MIT |
-  | gtap_invest_dev | `376f0dbc1c91b3315efbdd7d3e13de88dd81f904` | CC BY-NC-SA 4.0, contributor licence agreement |
+  | gtap_invest_dev | `01266b18cae7b5a91972e6009c5474f2962a9d71` | CC BY-NC-SA 4.0, contributor licence agreement |
   | gtap_invest_viz | `897fe1d2328dc73d2a26460190c596d3936e2cc3` | no licence file in the pinned tree |
 
   The pinned libraries check that every year of a separately scheduled policy chain has completed, and read mixed
@@ -102,6 +102,13 @@ then stages the reviewed definitions from `input_template/` into `<project>/inpu
    model's figures and HTML report.
 6. **The paper** (`ngfs_pnas_tasks.py`), from this run only: the seven GDP tables, the SI data, then the figures and
    tables.
+
+**The 2023 land cover SEALS starts from.** `run_ngfs_pnas.py` sets `p.base_year_lcov_source = 'release_database'`,
+so the 2023 rows of `LCOV_extended.csv` are the land cover in the GTAP release database (`basedata.har`), as in the
+paper's runs, and SEALS takes its first change (2023 to 2030) from them. The economy still starts from the initial
+2023 solve, and every later year comes from the annual solves. The library default, `initial_solve`, takes the 2023
+rows from the initial solve instead. `LCOV_extended_source.json` beside the table records the source, and a rerun
+refuses to reuse a table built from the other one.
 
 The scientific inputs are this repository's reviewed definitions and the shared `base_data`, and every result is
 this project's own: none depends on the retired `ngfs_pnas` folder or on an archived project's results, and nothing
@@ -182,7 +189,7 @@ Everything is under `<project>/intermediate/`, one directory per task, named aft
 | Directory | Contents | Written by |
 |---|---|---|
 | `gtap_runs/v12-s26-r50/<scenario>/<year>/` | each chain's CMFs and solution (SL4, UPD, SUM, VOL, WEL, log) | `gtap_runs`, the solve tasks |
-| `extract_lcov_for_seals/v12-s26-r50/LCOV_extended.csv` | climate-only land cover by region | `extract_lcov_for_seals` |
+| `extract_lcov_for_seals/v12-s26-r50/LCOV_extended.csv` | climate-only land cover by region, with its 2023 source in `LCOV_extended_source.json` | `extract_lcov_for_seals` |
 | `stitched_lulc_simplified_scenarios/` | the SEALS maps by scenario and year | `stitched_lulc_simplified_scenarios` |
 | `es_shocks/`, `es_shock_export/` | each service's shock CSVs, and the exported set | the service task groups, `es_shock_export` |
 | `combined_afeall_<pass>/`, `annual_afeall_inputs_<pass>/` | each pass's afeall shock HARs, as levels and year on year | the assemblers |

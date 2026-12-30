@@ -332,6 +332,9 @@ def run_project(p):
     # Every scenario uses endogenous labour productivity, so they stay comparable (after set_advanced_options).
     p.force_standard_productivity = 0
     p.get_gtap_runs_dir_from_scenarios = 1
+    # The 2023 land-cover state SEALS starts from: the published GTAP release database, as the paper's runs used.
+    # The economy still starts from the initial 2023 solve; only the base-year land rows for SEALS come from the release.
+    p.base_year_lcov_source = 'release_database'
 
     # Worker pool from the CPUs this process was granted (not the node's cores), set after seals resets it.
     _granted = (len(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity')
