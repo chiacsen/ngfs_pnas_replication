@@ -85,8 +85,18 @@ solves run inside `wine.sif` (see What runs where, below). The full steps and th
 run, and a setup from scratch by someone outside the project, have not yet been done.
 
 **What you supply.**
-- `wine.sif` with SHA-256 `a2b160c76195140ebc47482eb33bb104fc4f2b25949b6f820c888996a7892301`, named `wine.sif`. There is
-  no public download yet; ask the authors. Any other image is refused.
+- `wine.sif` with SHA-256 `a2b160c76195140ebc47482eb33bb104fc4f2b25949b6f820c888996a7892301`, named `wine.sif`, from
+  the runtime-only prerelease
+  [`wine-sif-20260814`](https://github.com/chiacsen/ngfs_pnas_replication/releases/tag/wine-sif-20260814). The same
+  release holds the corresponding sources of its Debian and Wine packages
+  (`wine_sif_corresponding_sources_239pkgs.tar`), their copyright notices (`copyright_notices_bundle.tar.gz`) and
+  `SHA256SUMS.txt` for all of them. Any other image is refused. Download and check it:
+
+  ```bash
+  REL=https://github.com/chiacsen/ngfs_pnas_replication/releases/download/wine-sif-20260814
+  curl -fL -o wine.sif "$REL/wine.sif"
+  printf '%s  wine.sif\n' a2b160c76195140ebc47482eb33bb104fc4f2b25949b6f820c888996a7892301 | sha256sum -c -
+  ```
 - Your own GEMPACK licence file `licen.gem`. It is copied owner-only into the Wine prefix and never into this
   repository.
 - A `base_data` tree holding the files of `cluster_setup/expected_inputs.csv`. There is no working public route for
