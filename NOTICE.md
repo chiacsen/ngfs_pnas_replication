@@ -17,7 +17,7 @@ licensed, copyright (c) 2026 Justin Johnson:
   `ngfs_pnas_helpers.py`; comments are shortened. Every other function body is unchanged;
 - adapted: the second part of `ngfs_pnas_helpers.py`, from `ngfs_service_runs.py`, function bodies unchanged;
 - derived from its `cluster_setup/` and adapted to this package: the files in `cluster_setup/`
-  (`environment.lock.txt` and `expected_inputs.csv` carried verbatim), as `docs/setup.md` states.
+  (`environment.lock.txt` carried verbatim; `expected_inputs.csv` carried verbatim except one row), as `docs/setup.md` states.
 
 `LICENSE` is ngfs_pnas's licence, carried unchanged. The package no longer depends on an ngfs_pnas checkout.
 

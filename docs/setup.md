@@ -93,7 +93,7 @@ The full-model run starts from no existing project outputs, not from no external
 supplies, read-only, the `base_data` tree that `cluster_setup/expected_inputs.csv` describes (exact paths and SHA-256
 there), plus `wine.sif`, and checks it with `verify_data_requirements.py` (section 3). They do not need to rebuild
 the provider datasets or calibration inputs from raw sources. The files group as follows (row counts from the
-manifest; no dataset bytes or hashes are changed here):
+manifest; no dataset bytes are changed here):
 
 | Inputs (path under `BASE_DATA`) | Rows | Read by | Obtained as |
 |---|---:|---|---|
@@ -248,7 +248,7 @@ default `python3`).
 Included (`cluster_setup/DISTRIBUTION.txt`):
 - `REPOSITORIES.lock` (six pinned shared libraries only; no `ngfs_pnas` row)
 - `environment.lock.txt` (verbatim from `ngfs_pnas` `727af0a`)
-- `expected_inputs.csv` (verbatim 385-file partial manifest from `ngfs_pnas` `727af0a`)
+- `expected_inputs.csv` (385-file partial manifest from `ngfs_pnas` `727af0a`, verbatim except one row: `seals/static_regressors/travel_time_to_market_mins.tif` records the current bytes after a header-only NoData tag repair on 2026-11-19; the pinned SEALS allocation reads this raster's raw full-resolution pixel values and does not use its NoData tag, statistics or overviews; the row's `identity_basis` gives the superseded hash. A full comparison of all 8,398,080,000 values and of the geometry of the original and current files found them identical (MSI job 11747308))
 - `verify_data_requirements.py` (standalone manifest verification and `base_data` fingerprinting)
 - `provision_wine_prefix.py` (Wine prefix and GEMPACK licence provisioning)
 - `setup_config.py` (package-owned `input_template/ngfs_pnas_parameters.csv` configuration helper)
