@@ -24,6 +24,8 @@ been run.
 - **Full model** (`run_ngfs_pnas.py`): rebuilds every result from the documented inputs and this repository's
   definitions (see The full run). Rerunning it in an existing project reuses that project's verified intermediate
   outputs, which is checkpoint reuse within the same run, not a third way to run.
+  `run_ngfs_pnas_current_policies.py` runs the same model on Current Policies alone, as a shorter demonstration
+  that does not produce the paper's results (see One scenario: Current Policies).
 
 `input_template/` holds definitions and configuration (scenarios, ES stress, parameters, outputs, figures, the
 machine settings template), not data. Both ways still need the external inputs listed below: the pinned libraries,
@@ -163,6 +165,35 @@ remain external requirements, as listed above.
   `c(t) = 100 * ((1 + g(t)/100) / (1 + g(t-1)/100) - 1)` for a cumulative level `g` (in %) that is zero in 2023
   (`annual_relative_factor_conversion`). Feeding the cumulative level instead would impose it again every year.
 
+## One scenario: Current Policies
+
+```bash
+python run_ngfs_pnas_current_policies.py
+```
+
+A demonstration for reviewers: the whole pipeline, from the licensed inputs to GDP numbers, with far fewer solves
+than the full run. **It does not produce the paper's results.** It builds the full run's task tree, adds one task
+(`current_policies_gdp` in `ngfs_pnas_tasks.py`), and sets `p.scenario_rows_kept` to four rows of the production
+scenarios file, all global: the 2023 initial solve, the baseline, `current_policies`, and `noclimate` (whose land maps
+the clean arm reads). That covers GTAP just_cc, SEALS, all five ES services, the just_es and just_es_clean passes of
+`current_policies`, extraction, and three GDP tables with one figure, from the solves this project just made. The
+figure and tables share one manifest, written last; a rerun reuses them only when every file matches it exactly.
+
+It leaves out the other seven NGFS scenarios, the ES10/20/30 stress chains (their shocks are exported, not solved),
+the model report and the five paper tasks, which need all ten scenarios. The full run solves every one of them, the
+stress chains in both arms. `run_project` keeps the rows only after every production check and all configuration
+have run on the full rows (`ngfs_pnas_helpers.keep_scenario_rows`). Before any task runs, that check refuses a
+changed production choice, a switched-off prerequisite task, a kept row that differs from the production file, a
+missing or changed licensed GTAP release file, and (inside a Slurm job) a missing Wine container or GEMPACK licence
+file. Its project, `<repository parent>/projects/ngfs_pnas_current_policies`, is separate from the full run's; fill its
+machine settings the same way, and run it inside a cluster allocation as in [setup step 5](docs/setup.md).
+
+**What runs where.** The Python process that starts this file runs every task on the host's Python environment
+(`cluster_setup/environment.lock.txt`): SEALS, the ES services, the shock assembly, extraction and the GDP tables.
+Only the GEMPACK solves run inside the Apptainer Wine container (`wine.sif`), one `apptainer exec ... wine` call per
+solved year (`gtappy_utils._run_sc_in_job`), with the Wine prefix and your licence from `provision_wine_prefix.py`.
+The Python stack itself is not containerized.
+
 ## Figures and tables only
 
 ```bash
@@ -228,6 +259,7 @@ directory with outputs but no manifest is refused as incomplete.
 | File | Role |
 |---|---|
 | `run_ngfs_pnas.py` | The project: `build_task_tree`, `configure_es_shocks`, `run_project`, `create_project`. |
+| `run_ngfs_pnas_current_policies.py` | The one-scenario demonstration: the same tree on four rows, plus `current_policies_gdp`. Not the paper's results. |
 | `run_paper_figures.py`, `run_paper_tables.py` | The same project building only the figures or the tables task. |
 | `ngfs_pnas_tasks.py` | The paper tasks and where each reads. |
 | `ngfs_pnas_gdp_tables.py`, `ngfs_pnas_si_figures.py`, `ngfs_pnas_figures.py`, `ngfs_pnas_tables.py` | The GDP extraction, the SI data and the renderers. |

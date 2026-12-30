@@ -734,3 +734,27 @@ def _run_computed_figures(figure_dir, output_dir, regenerated_gdp_dir, s3_6_data
     with open(os.path.join(output_dir, 'manifest.json'), 'w', encoding='utf-8') as handle:
         json.dump(manifest, handle, indent=1, default=str)
     return manifest
+
+
+def render_current_policies_gdp_png(t):
+    """PNG bytes: world GDP of both Current Policies ES arms against the baseline, from the trajectory table.
+
+    Not a paper figure. Nothing is written here: ngfs_pnas_gdp_tables.current_policies_gdp binds these bytes into
+    its manifest with the tables, so an existing PNG is reused only when it matches exactly.
+    """
+    import io
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(6, 3.5))
+    ax.plot(t.year, t.just_es_pct, label='just_es (ES on its own land maps)')
+    ax.plot(t.year, t.just_es_clean_pct, label='just_es_clean (ES on no-climate land maps)')
+    ax.axhline(0, color='0.6', lw=0.8)
+    ax.set_title("Current Policies only (not the paper's figure): world GDP vs baseline (%)", fontsize=9)
+    ax.set_xlabel('year')
+    ax.legend(fontsize=7)
+    fig.tight_layout()
+    buffer = io.BytesIO()
+    fig.savefig(buffer, format='png', dpi=150, metadata={'Software': None})
+    plt.close(fig)
+    return buffer.getvalue()

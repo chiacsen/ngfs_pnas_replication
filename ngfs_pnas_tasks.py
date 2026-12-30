@@ -121,3 +121,19 @@ def paper_tables(p):
     p.paper_tables_manifest = ngfs_pnas_tables.run(
         output_dir=os.path.join(p.cur_dir, source), regenerated_gdp_dir=helpers.gdp_tables_dir_for(p), provenance=source)
     return p
+
+
+def current_policies_gdp(p):
+    """Current Policies GDP tables and one figure, into this task's directory. Not the paper's tables.
+
+    Inputs: the baseline and the two current_policies ES chains under <gtap_runs>/<aggregation>, solved by
+    solve_gtap_scenarios and solve_gtap_scenarios_es_passes in this project (run_ngfs_pnas_current_policies.py).
+    """
+    if hasattr(p, 'gtap_runs_dir') and hasattr(p, 'aggregation_label'):
+        p.paper_results_gtap_runs_root = os.path.join(p.gtap_runs_dir, p.aggregation_label)
+    if p.run_this:
+        if helpers.paper_data_source(p) != 'computed':
+            raise SystemExit('REFUSING: current_policies_gdp reads this project\'s own solves, so it runs only for computed data')
+        helpers.configure_computed_sources(p, scenarios=(ngfs_pnas_gdp_tables.CURRENT_POLICIES,))
+    ngfs_pnas_gdp_tables.current_policies_gdp(p)
+    return p

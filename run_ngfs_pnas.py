@@ -290,7 +290,8 @@ def configure_es_shocks(p):
 def run_project(p):
     """Run the pipeline on the ProjectFlow the caller configured (create_project, or a variant). Returns p.
 
-    Reads p.scenario_definitions_filename and p.build_task_tree, and optionally p.tasks_to_skip and p.task_selection.
+    Reads p.scenario_definitions_filename and p.build_task_tree, and optionally p.tasks_to_skip, p.task_selection and
+    p.scenario_rows_kept (a variant that runs some of the production rows: ngfs_pnas_helpers.keep_scenario_rows).
     """
     p.run_in_parallel = 1   # before the tree is built: the SEALS zone iterator reads it
 
@@ -348,6 +349,10 @@ def run_project(p):
                          % (p.num_workers, _granted))
     hb.log('  worker pool: num_workers=%d (granted CPUs=%d, node cores=%s)'
            % (p.num_workers, _granted, os.cpu_count()))
+
+    # A variant keeps some production rows only after every check and all configuration have run on the full rows.
+    if getattr(p, 'scenario_rows_kept', None):
+        ngfs_pnas_helpers.keep_scenario_rows(p)
 
     p.execute()
 

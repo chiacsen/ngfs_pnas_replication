@@ -473,8 +473,9 @@ def paper_data_source(p):
     return source
 
 
-def computed_chain_dirs(p):
-    """{scenario: (just_es dir, just_es_clean dir)} of this project's 20 chains, named by the library's own rule.
+def computed_chain_dirs(p, scenarios=None):
+    """{scenario: (just_es dir, just_es_clean dir)} of this project's 20 chains (or those of `scenarios`), named by the
+    library's own rule.
 
     Each directory is <gtap_runs>/<aggregation>/<gtappy_utils.scenario_identifier(...)> over the economic rows
     (p.economic_scenarios_df, or configured_economic_rows for a report-only entry), so the ES-only stress chains keep
@@ -488,7 +489,7 @@ def computed_chain_dirs(p):
         frame = configured_economic_rows(PACKAGE_DIR, p.project_dir)
     labels = frame['counterfactual_label'].astype(str).str.strip()
     out = {}
-    for scenario in ngfs_pnas_gdp_tables.SCENARIOS_ALL_10:
+    for scenario in scenarios or ngfs_pnas_gdp_tables.SCENARIOS_ALL_10:
         matches = frame[labels == scenario]
         if len(matches) != 1:
             raise SystemExit('REFUSING: %d economic scenario rows for %s, expected exactly 1; the GDP tables cannot '
@@ -505,8 +506,9 @@ def computed_chain_dirs(p):
     return out
 
 
-def configure_computed_sources(p):
-    """Point the GDP extraction at this project's own baseline and 20 chains, and nothing outside the project.
+def configure_computed_sources(p, scenarios=None):
+    """Point the GDP extraction at this project's own baseline and 20 chains (or those of `scenarios`), and nothing
+    outside the project.
 
     Each of the 21 directories, and every entry already under it, must be a regular in-project path resolving
     inside this project: symbolic links (including nested links) and outside paths are refused before traversal.
@@ -520,7 +522,7 @@ def configure_computed_sources(p):
     root = os.path.realpath(os.path.join(p.gtap_runs_dir, p.aggregation_label))
     if os.path.commonpath([root, project]) != project:
         raise SystemExit('REFUSING: the gtap_runs directory %s is outside this project %s' % (root, project))
-    chains = computed_chain_dirs(p)
+    chains = computed_chain_dirs(p, scenarios)
     for name in [os.path.join(root, 'baseline_ignore_dependencies')] + [d for pair in chains.values() for d in pair]:
         refuse_outside_project(name, project)
     p.paper_results_target = COMPUTED_TARGET
@@ -1202,6 +1204,134 @@ def guard_run_definitions(code_dir, project_dir, scenario_definitions_filename=N
     finally:
         os.unlink(temporary)
     return record
+
+
+# ---------------------------------------------------------------------------
+#  A variant that keeps some of the production rows (run_ngfs_pnas_current_policies.py)
+# ---------------------------------------------------------------------------
+
+# The 2023 initial solve, the baseline, Current Policies, and noclimate (the land maps of its clean arm).
+CURRENT_POLICIES_ROWS = ('baseline_ignore_dependencies_initial', 'baseline_ignore_dependencies', 'current_policies', 'noclimate')
+# Tasks that need all ten scenarios (the paper's) or draw the paper's all-scenario figure list (the model report).
+ALL_SCENARIO_TASKS = ('paper_gdp_tables', 'paper_si_data', 'paper_s3_6_data', 'paper_figures', 'paper_tables',
+                      'gtap_invest_report', 'get_all_extended_vars', 'visualize_all_variables', 'generate_summary_table',
+                      'generate_automated_report', 'generate_manuscript')
+RELEASE_PREFIX = 'gtappy/cge_releases/gtapv7-aez-rd/'
+
+
+def keep_scenario_rows(p):
+    """Keep only p.scenario_rows_kept in the tables the tasks read, after refusing anything that is not production.
+
+    Called by run_project just before execute when a variant sets p.scenario_rows_kept, so every production check
+    and all configuration have already run on the full rows. Refuses, before any task runs: a changed production
+    choice, a switched-off prerequisite task, a kept row whose values differ from the production scenarios file, and
+    missing licensed inputs (require_solver_inputs). The ES stress specifications stay configured: their shocks are
+    exported, but their chains are not solved. Records what was kept in p.scenario_rows_record.
+    """
+    labels = tuple(p.scenario_rows_kept)
+    choices = dict(base_year_lcov_source='release_database', paper_data_source='computed', erosion_damage_alpha=0.08,
+                   clean_es_scenario='noclimate')
+    changed = {k: getattr(p, k, None) for k, v in choices.items() if getattr(p, k, None) != v}
+    if changed or 'noclimate' not in labels or 'baseline_ignore_dependencies' not in labels:
+        raise SystemExit('REFUSING: production choices changed %s, or the kept rows %s lack the baseline or noclimate'
+                         % (changed, list(labels)))
+    running = require_tasks_running(p, ALL_SCENARIO_TASKS)
+    with open(p.scenario_definitions_path, encoding='utf-8-sig', newline='') as handle:
+        file_rows = {row['scenario_label']: row for row in csv.DictReader(handle)}
+    if os.path.basename(p.scenario_definitions_path) != PRODUCTION_SCENARIOS or list(p.scenarios_df['scenario_label']) != list(file_rows):
+        raise SystemExit('REFUSING: the scenarios in memory are not the production file %s' % p.scenario_definitions_path)
+    kept = p.scenarios_df[p.scenarios_df['scenario_label'].isin(labels)]
+    economic = p.economic_scenarios_df[p.economic_scenarios_df['scenario_label'].isin(labels)]
+    if tuple(kept['scenario_label']) != labels or tuple(economic['scenario_label']) != labels:
+        raise SystemExit('REFUSING: kept rows %s and economic rows %s, expected %s, in the production order'
+                         % (list(kept['scenario_label']), list(economic['scenario_label']), list(labels)))
+    for _, row in kept.iterrows():
+        for column, text in file_rows[row['scenario_label']].items():
+            if not _same_value(row.get(column), text):
+                raise SystemExit('REFUSING: %s %s is %r in memory, %r in the file' % (row['scenario_label'], column, row.get(column), text))
+    p.scenario_rows_record = dict(
+        kept_rows=list(labels), running_tasks=running,
+        dropped_rows=[s for s in p.scenarios_df['scenario_label'] if s not in labels],
+        dropped_economic_rows=[s for s in p.economic_scenarios_df['scenario_label'] if s not in labels],
+        stress_shocks_exported_not_solved=[spec['label'] for spec in p.es_provision_specs],
+        inputs_checked=require_solver_inputs(p.base_data_dir))
+    p.scenarios_df, p.economic_scenarios_df = kept.copy(), economic.copy()
+    p.es_shock_scenarios = [s for s in p.es_shock_scenarios if s in labels]
+    p.es_shock_required_scenarios = [s for s in p.es_shock_required_scenarios
+                                     if s in labels or s in p.scenario_rows_record['stress_shocks_exported_not_solved']]
+    return p.scenario_rows_record
+
+
+def _same_value(value, text):
+    if value is None or (isinstance(value, float) and value != value):
+        value = ''
+    value = ' '.join(str(v) for v in value) if isinstance(value, (list, tuple)) else str(value)
+    if value.strip() == text.strip():
+        return True
+    try:
+        return float(value) == float(text)
+    except ValueError:
+        return False
+
+
+def require_tasks_running(p, skipped):
+    """Refuse unless exactly the tree minus `skipped` runs and all five ES services are included. Returns the names.
+
+    A prerequisite switched off (p.tasks_to_skip, p.task_selection, include_es) would leave a later task reading
+    outputs this project never made, so it is refused here rather than found missing later.
+    """
+    absent = [s for s in SEAM_TABLES if s not in set(getattr(p, 'include_es', None) or [])]
+    names, running = [], []
+    def walk(task):
+        names.append(task.name)
+        if getattr(task, 'run', 1):
+            running.append(task.name)
+        for child in getattr(task, 'children', []) or []:
+            walk(child)
+    for child in p.task_tree.children:
+        walk(child)
+    off = [n for n in names if n not in skipped and n not in running]
+    on = [n for n in running if n in skipped]
+    if absent or off or on or len(names) != len(set(names)) or not set(skipped) <= set(names):
+        raise SystemExit('REFUSING: services not included %s; prerequisite task(s) switched off %s; all-scenario task(s) '
+                         'set to run %s' % (absent, off, on))
+    return running
+
+
+def require_solver_inputs(base_data_dir):
+    """Refuse unless the licensed GTAP-AEZ release files listed in cluster_setup/expected_inputs.csv are present with
+    their sha256 and, inside a Slurm job, the Wine container and GEMPACK licence file the in-job solve uses exist.
+
+    The container and licence paths are gtappy_utils._run_sc_in_job's; for them only existence is checked (the
+    licence is never opened). Outside a Slurm job the solve backend checks its own. Returns what was checked.
+    """
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('verify_data_requirements', os.path.join(PACKAGE_DIR, 'cluster_setup', 'verify_data_requirements.py'))
+    verifier = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verifier)
+    rows = [r for r in verifier.read_expected_manifest(os.path.join(PACKAGE_DIR, 'cluster_setup', 'expected_inputs.csv'))
+            if r['root'].strip() == 'base_data' and r['relative_path'].startswith(RELEASE_PREFIX)]
+    listings, bad = {}, []
+    for row in rows:
+        path = verifier.resolve_exact_case(base_data_dir, row['relative_path'], listings)
+        if path is None or (row['sha256'].strip() and verifier.file_hashes(path)[1] != row['sha256'].strip()):
+            bad.append(row['relative_path'])
+    if bad or not rows:
+        raise SystemExit('REFUSING: the licensed GTAP-AEZ release under %s is missing or differs from the tested files: %s. '
+                         'Obtain it under your GTAP licence and check it with cluster_setup/verify_data_requirements.py '
+                         '(docs/setup.md, sections 2 and 3).' % (base_data_dir, bad))
+    checked = dict(release_files=[r['relative_path'] for r in rows])
+    if os.environ.get('SLURM_JOB_ID'):
+        from gtappy import gtappy_utils
+        scratch = (gtappy_utils._modality_conn('science_cluster').get('disk_prefix') or '').rstrip('/')
+        found = dict(wine_container=os.environ.get('GTAP_SC_WINE_SIF', '%s/wine.sif' % scratch),
+                     gempack_licence_file=os.path.join(scratch, 'wineprefix', 'drive_c', 'GP', 'licen.gem'))
+        absent = sorted(k for k, v in found.items() if not scratch or not os.path.isfile(v))
+        if absent:
+            raise SystemExit('REFUSING: the in-job GTAP solve needs %s (sc_scratch %r). Fill sc_scratch and provision the '
+                             'Wine prefix with your own GEMPACK licence (docs/setup.md step 1).' % (absent, scratch))
+        checked.update(found)
+    return checked
 
 
 # ---------------------------------------------------------------------------
