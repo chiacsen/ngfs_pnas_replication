@@ -407,6 +407,71 @@ def read_base_gdp_from_sum_har(sum_har_path, open_har=None):
     return _normalize_base_gdp(pd.Series(totals, index=regions))
 
 
+def read_chain_variables_from_sl4_dir(
+    chain_dir,
+    chain_name,
+    variables,
+    *,
+    base_year=BASE_YEAR,
+    end_year=END_YEAR,
+    open_sl4=None,
+):
+    """Read annual SL4 variables across `base_year+1..end_year` and verify solver logs.
+
+    variables: {name: expected set names, or None to skip the set-name check}. Returns ({name: {year: Series}},
+    records), each Series indexed by its element labels (a MultiIndex for more than one dimension; region labels
+    lower-cased), so callers align by label, never by position.
+    """
+    if open_sl4 is None:
+        from gtappy.harpy.sl4 import SL4
+        open_sl4 = lambda path: SL4(str(path), extractList=list(variables))
+    directory = Path(chain_dir)
+    out, records = {name: {} for name in variables}, []
+    for year in range(base_year + 1, end_year + 1):
+        stem = directory / str(year) / f'{chain_name}_Y{year}'
+        sl4_path = stem.with_suffix('.sl4')
+        log_path = stem.with_suffix('.log')
+        if not sl4_path.is_file():
+            raise FileNotFoundError(f'Missing solved SL4 file: {sl4_path}')
+        if not log_path.is_file():
+            raise FileNotFoundError(f'Missing solver log file: {log_path}')
+        if 'The program has completed without error.' not in log_path.read_text(errors='replace'):
+            raise ValueError(f'Solver log lacks clean completion marker: {log_path}')
+        solution = open_sl4(sl4_path)
+        for name, expected_sets in variables.items():
+            out[name][year] = _labelled_values(solution.getVariable(name), name, expected_sets, sl4_path)
+        for kind, path in (('sl4', sl4_path), ('solver_log', log_path)):
+            records.append({'kind': kind, 'chain': chain_name, 'year': year, 'path': str(path),
+                            'size_bytes': path.stat().st_size, 'sha256': sha256_file(path)})
+    return out, records
+
+
+def _labelled_values(header, name, expected_sets, source):
+    """A header's values as a Series indexed by its element labels, after checking its set names when expected."""
+    if header is None:
+        raise ValueError(f'Variable {name} is missing from {source}')
+    if expected_sets is not None:
+        sets = [str(s).strip().upper() for s in (getattr(header, 'setNames', None) or [])]
+        if sets != [s.upper() for s in expected_sets]:
+            raise ValueError(f'{name} in {source} has sets {sets}, expected {list(expected_sets)}')
+    labels = [[str(e).strip() for e in elements] for elements in header.setElements]
+    # Region labels are lower-cased, as everywhere in this module; without set names (qgdp) every dimension is a region.
+    region_dims = range(len(labels)) if expected_sets is None else [i for i, s in enumerate(expected_sets) if s.upper() == 'REG']
+    for i in region_dims:
+        labels[i] = [e.lower() for e in labels[i]]
+    values = np.asarray(header.array, dtype=float)
+    if len(labels) == 1:
+        index = pd.Index(labels[0])
+    else:
+        index = pd.MultiIndex.from_product(labels)
+    if index.has_duplicates:
+        raise ValueError(f'Duplicate labels for {name} in {source}')
+    flat = values.reshape(-1)
+    if len(flat) != len(index) or not np.isfinite(flat).all():
+        raise ValueError(f'Invalid or non-finite {name} values in {source}')
+    return pd.Series(flat, index=index, dtype=float)
+
+
 def read_chain_qgdp_from_sl4_dir(
     chain_dir,
     chain_name,
@@ -419,46 +484,9 @@ def read_chain_qgdp_from_sl4_dir(
     if open_sl4 is None:
         from gtappy.harpy.sl4 import SL4
         open_sl4 = lambda path: SL4(str(path), extractList=['qgdp'])
-    directory = Path(chain_dir)
-    rows, records = {}, []
-    for year in range(base_year + 1, end_year + 1):
-        stem = directory / str(year) / f'{chain_name}_Y{year}'
-        sl4_path = stem.with_suffix('.sl4')
-        log_path = stem.with_suffix('.log')
-        if not sl4_path.is_file():
-            raise FileNotFoundError(f'Missing solved SL4 file: {sl4_path}')
-        if not log_path.is_file():
-            raise FileNotFoundError(f'Missing solver log file: {log_path}')
-        if 'The program has completed without error.' not in log_path.read_text(errors='replace'):
-            raise ValueError(f'Solver log lacks clean completion marker: {log_path}')
-        var = open_sl4(sl4_path).getVariable('qgdp')
-        regions = [str(r).strip().lower() for r in var.setElements[0]]
-        if len(regions) != len(set(regions)):
-            raise ValueError(f'Duplicate regions in {sl4_path}')
-        vals = np.asarray(var.array, dtype=float).reshape(-1)
-        if len(vals) != len(regions) or not np.isfinite(vals).all():
-            raise ValueError(f'Invalid or non-finite qgdp values in {sl4_path}')
-        rows[year] = dict(zip(regions, vals.tolist()))
-        records.append(
-            {
-                'kind': 'sl4',
-                'chain': chain_name,
-                'year': year,
-                'path': str(sl4_path),
-                'size_bytes': sl4_path.stat().st_size,
-                'sha256': sha256_file(sl4_path),
-            }
-        )
-        records.append(
-            {
-                'kind': 'solver_log',
-                'chain': chain_name,
-                'year': year,
-                'path': str(log_path),
-                'size_bytes': log_path.stat().st_size,
-                'sha256': sha256_file(log_path),
-            }
-        )
+    values, records = read_chain_variables_from_sl4_dir(chain_dir, chain_name, {'qgdp': None}, base_year=base_year,
+                                                        end_year=end_year, open_sl4=open_sl4)
+    rows = {year: series.to_dict() for year, series in values['qgdp'].items()}
     return pd.DataFrame.from_dict(rows, orient='index').sort_index(), records
 
 

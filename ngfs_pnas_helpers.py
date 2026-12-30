@@ -1215,7 +1215,8 @@ def guard_run_definitions(code_dir, project_dir, scenario_definitions_filename=N
 # The 2023 initial solve, the baseline, Current Policies, and noclimate (the land maps of its clean arm).
 CURRENT_POLICIES_ROWS = ('baseline_ignore_dependencies_initial', 'baseline_ignore_dependencies', 'current_policies', 'noclimate')
 # Tasks that need all ten scenarios: the paper's.
-ALL_SCENARIO_TASKS = ('paper_gdp_tables', 'paper_si_data', 'paper_s3_6_data', 'paper_figures', 'paper_tables')
+ALL_SCENARIO_TASKS = ('paper_gdp_tables', 'paper_si_data', 'paper_s3_6_data', 'paper_figures', 'paper_tables',
+                      'paper_s6_tables', 'paper_s7_s8_tables')
 RELEASE_PREFIX = 'gtappy/cge_releases/gtapv7-aez-rd/'
 
 

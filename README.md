@@ -315,6 +315,7 @@ Everything is under `<project>/intermediate/`, one directory per task, named aft
 | `paper_gdp_tables/` | the seven GDP tables | `paper_gdp_tables` |
 | `paper_si_data/`, `paper_s3_6_data/` | the SI figure data | `paper_si_data`, `paper_s3_6_data` |
 | `paper_figures/<source>/`, `paper_tables/<source>/` | the paper's figures and tables, `<source>` = `computed` or `supplied` | `paper_figures`, `paper_tables` |
+| `paper_s6_tables/`, `paper_s7_s8_tables/` | SI Tables S6 (2023 sector shares of GDP, from the baseline's SUM file) and S7-S8 (2050 sector output and exports, GDP expenditure components; these need all ten just_es chains) | `paper_s6_tables`, `paper_s7_s8_tables` |
 
 `paper_s3_6_data` and `paper_si_data` in `ngfs_pnas_tasks.py` define their input paths directly, each beside a
 comment naming the task that writes it. `configure_computed_sources` (the GDP tables' sources) and the shared source
@@ -349,7 +350,7 @@ directory with outputs but no manifest is refused as incomplete.
 | `run_ngfs_pnas_current_policies.py` | The one-scenario demonstration: the same tree on four rows, plus `current_policies_gdp`. Not the paper's results. |
 | `run_paper_figures.py`, `run_paper_tables.py` | The same project building only the figures or the tables task. |
 | `ngfs_pnas_tasks.py` | The paper tasks and where each reads. |
-| `ngfs_pnas_gdp_tables.py`, `ngfs_pnas_si_figures.py`, `ngfs_pnas_figures.py`, `ngfs_pnas_tables.py` | The GDP extraction, the SI data and the renderers. |
+| `ngfs_pnas_gdp_tables.py`, `ngfs_pnas_sector_tables.py`, `ngfs_pnas_si_figures.py`, `ngfs_pnas_figures.py`, `ngfs_pnas_tables.py` | The GDP extraction, Tables S6-S8, the SI data and the renderers. |
 | `ngfs_pnas_helpers.py` | Startup checks (placement, settings, pins, locked files, global configuration) and single-stage run selections. |
 | `ngfs_pnas_lock.csv` | The five library pins and the sha256 of every locked definition and project module. |
 | `input_template/` | Scenario, ES stress, parameter and output definitions, and the machine settings template. |

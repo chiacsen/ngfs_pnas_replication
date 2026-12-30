@@ -1,4 +1,4 @@
-"""The paper's tasks: the seven GDP tables, the SI data, and the paper's figures and tables.
+"""The paper's tasks: the seven GDP tables, the SI data and Tables S6-S8, and the paper's figures and tables.
 
 p.paper_data_source says what they read, and the two never mix:
   - 'computed' (run_ngfs_pnas.py): this project's own results, and base_data.
@@ -8,7 +8,7 @@ p.paper_data_source says what they read, and the two never mix:
 
 Each task names its input paths, and the task that writes each one, before its run guard. Inside the guard the
 checks in ngfs_pnas_helpers ("the paper's sources") refuse anything outside this project or incomplete. The
-computations are in ngfs_pnas_gdp_tables.py, ngfs_pnas_si_figures.py, ngfs_pnas_figures.py and ngfs_pnas_tables.py.
+computations are in ngfs_pnas_gdp_tables.py, ngfs_pnas_sector_tables.py, ngfs_pnas_si_figures.py, ngfs_pnas_figures.py and ngfs_pnas_tables.py.
 
 Manifests. Each task writes <task>_manifest.json beside its outputs: a record of the inputs it read and the outputs it
 wrote, with sha256. A rerun reuses the outputs only when the record matches exactly; a directory holding outputs but
@@ -120,6 +120,44 @@ def paper_tables(p):
     source = helpers.paper_data_source(p)
     p.paper_tables_manifest = ngfs_pnas_tables.run(
         output_dir=os.path.join(p.cur_dir, source), regenerated_gdp_dir=helpers.gdp_tables_dir_for(p), provenance=source)
+    return p
+
+
+def paper_s6_tables(p):
+    """SI Table S6 (sector shares of 2023 GDP) from the baseline's 2023 SUM file, into this task's directory.
+
+    Inputs ('computed'): the baseline under <gtap_runs>/<aggregation>, solved by solve_gtap_scenarios.
+    """
+    if hasattr(p, 'gtap_runs_dir') and hasattr(p, 'aggregation_label'):
+        p.paper_results_gtap_runs_root = os.path.join(p.gtap_runs_dir, p.aggregation_label)
+    if not p.run_this:
+        return p
+    if helpers.paper_data_source(p) != 'computed':
+        raise SystemExit('REFUSING: paper_s6_tables reads this project\'s own outputs, so it runs only for computed data')
+    import ngfs_pnas_sector_tables
+    helpers.configure_computed_sources(p)
+    p.paper_s6_tables_manifest = ngfs_pnas_sector_tables.s6_tables(p)
+    return p
+
+
+def paper_s7_s8_tables(p):
+    """SI Tables S7 (sector output and exports) and S8 (GDP expenditure components) in 2050, into this task's directory.
+
+    Inputs ('computed'): the baseline and the ten just_es chains under <gtap_runs>/<aggregation>, solved by
+    solve_gtap_scenarios and solve_gtap_scenarios_es_passes, and the 2023 GTAPDATA file (export weights) in
+    base_data. A missing or incomplete chain is refused by name and nothing is written.
+    """
+    if hasattr(p, 'gtap_runs_dir') and hasattr(p, 'aggregation_label'):
+        p.paper_results_gtap_runs_root = os.path.join(p.gtap_runs_dir, p.aggregation_label)
+        p.paper_results_basedata_path = os.path.join(p.base_data_dir, helpers.RELEASE_PREFIX, 'data', p.aggregation_label,
+                                                     'basedata.har')
+    if not p.run_this:
+        return p
+    if helpers.paper_data_source(p) != 'computed':
+        raise SystemExit('REFUSING: paper_s7_s8_tables reads this project\'s own outputs, so it runs only for computed data')
+    import ngfs_pnas_sector_tables
+    helpers.configure_computed_sources(p)
+    p.paper_s7_s8_tables_manifest = ngfs_pnas_sector_tables.s7_s8_tables(p)
     return p
 
 
