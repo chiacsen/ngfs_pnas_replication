@@ -125,14 +125,14 @@ def build_task_tree(p):
     p.extended_vars_task = p.add_task(gtappy_tasks.extended_vars, parent=p.econ_results_task)
     p.bio_results_task = p.add_task(gtap_invest_tasks.bio_results)
 
-    # The paper (ngfs_pnas_tasks), from this project's own results: GDP tables, SI data, figures, tables, S6-S8.
+    # The paper (ngfs_pnas_tasks), from this project's own results: GDP tables, SI data, S6-S8, figures, tables.
     p.paper_gdp_tables_task = p.add_task(ngfs_pnas_tasks.paper_gdp_tables)
     p.paper_si_data_task = p.add_task(ngfs_pnas_tasks.paper_si_data)
     p.paper_s3_6_data_task = p.add_task(ngfs_pnas_tasks.paper_s3_6_data)
-    p.paper_figures_task = p.add_task(ngfs_pnas_tasks.paper_figures)
-    p.paper_tables_task = p.add_task(ngfs_pnas_tasks.paper_tables)
     p.paper_s6_tables_task = p.add_task(ngfs_pnas_tasks.paper_s6_tables)
     p.paper_s7_s8_tables_task = p.add_task(ngfs_pnas_tasks.paper_s7_s8_tables)
+    p.paper_figures_task = p.add_task(ngfs_pnas_tasks.paper_figures)
+    p.paper_tables_task = p.add_task(ngfs_pnas_tasks.paper_tables)
 
 
 def configure_es_shocks(p):

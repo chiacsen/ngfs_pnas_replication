@@ -681,6 +681,20 @@ def gdp_tables_dir_for(p):
     return gdp_dir
 
 
+def sector_tables_dirs_for(p):
+    """This project's paper_s6_tables and paper_s7_s8_tables directories for 'computed', each refused without its
+    manifest; (None, None) for 'supplied', which has no S6-S8."""
+    if p.paper_data_source == 'supplied':
+        return None, None
+    dirs = []
+    for name in ('paper_s6_tables', 'paper_s7_s8_tables'):
+        directory = task_dir(p, name)
+        if not directory or not os.path.isfile(os.path.join(directory, name + '_manifest.json')):
+            raise SystemExit('REFUSING: no %s output at %s; run the %s task first' % (name, directory, name))
+        dirs.append(directory)
+    return tuple(dirs)
+
+
 def s3_6_data_dir_for(p):
     """This project's paper_s3_6_data directory for 'computed', or None if not yet generated.
 

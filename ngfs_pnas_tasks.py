@@ -112,14 +112,16 @@ def paper_figures(p):
 def paper_tables(p):
     """The paper's tables from p.paper_data_source, into <this task's directory>/<source>.
 
-    Inputs ('computed'): the paper_gdp_tables directory.
+    Inputs ('computed'): the paper_gdp_tables, paper_s6_tables and paper_s7_s8_tables directories (saved CSVs only).
     """
     if not p.run_this:
         return p
     import ngfs_pnas_tables
     source = helpers.paper_data_source(p)
+    s6_dir, s7_s8_dir = helpers.sector_tables_dirs_for(p)
     p.paper_tables_manifest = ngfs_pnas_tables.run(
-        output_dir=os.path.join(p.cur_dir, source), regenerated_gdp_dir=helpers.gdp_tables_dir_for(p), provenance=source)
+        output_dir=os.path.join(p.cur_dir, source), regenerated_gdp_dir=helpers.gdp_tables_dir_for(p), provenance=source,
+        s6_dir=s6_dir, s7_s8_dir=s7_s8_dir)
     return p
 
 

@@ -7,7 +7,8 @@ runs and no model data is read; only stack_root needs filling in <project>/input
 p.paper_data_source chooses the tables:
   - 'supplied' (as below): the tables bundled with this repository (paper_figures/data, paper_tables/authored),
     which hold the earlier specification (unstressed clean arm) the 20261104 manuscript reports;
-  - 'computed': the tables a completed run_ngfs_pnas.py wrote in this project.
+  - 'computed': the tables a completed run_ngfs_pnas.py wrote in this project (the seven GDP tables and the S6-S8
+    extraction outputs), which adds SI Tables S6-S8 to the three calculated summaries.
 The output goes to intermediate/paper_tables/<source>/, beside what the full run writes.
 """
 import ngfs_pnas_helpers

@@ -314,7 +314,7 @@ Everything is under `<project>/intermediate/`, one directory per task, named aft
 | `econ_results/`, `bio_results/` | extracted variables, the shocks fed in | extraction tasks |
 | `paper_gdp_tables/` | the seven GDP tables | `paper_gdp_tables` |
 | `paper_si_data/`, `paper_s3_6_data/` | the SI figure data | `paper_si_data`, `paper_s3_6_data` |
-| `paper_figures/<source>/`, `paper_tables/<source>/` | the paper's figures and tables, `<source>` = `computed` or `supplied` | `paper_figures`, `paper_tables` |
+| `paper_figures/<source>/`, `paper_tables/<source>/` | the paper's figures and tables, `<source>` = `computed` or `supplied`; `computed` tables add SI Tables S6-S8, drawn from the two directories below | `paper_figures`, `paper_tables` |
 | `paper_s6_tables/`, `paper_s7_s8_tables/` | SI Tables S6 (2023 sector shares of GDP, from the baseline's SUM file) and S7-S8 (2050 sector output and exports, GDP expenditure components; these need all ten just_es chains) | `paper_s6_tables`, `paper_s7_s8_tables` |
 
 `paper_s3_6_data` and `paper_si_data` in `ngfs_pnas_tasks.py` define their input paths directly, each beside a
