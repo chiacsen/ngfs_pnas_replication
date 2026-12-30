@@ -76,6 +76,64 @@ only if it matches. That list is partial, and a route to obtain these files is n
   licence fields are still blank. `docs/setup.md` (section 2) groups the inputs and says what remains unverified.
 - **This repository:** `LICENSE` (MIT, from `ngfs_pnas`); `NOTICE.md` says what is derived and what is new.
 
+## Setting up on a Linux cluster (Apptainer)
+
+**Platform.** Linux `x86_64` with `apptainer` on `PATH`; run every step on a compute node, not a login node. The
+container is Wine only: the Python environment and the five pinned libraries run on the host, and only the GEMPACK
+solves run inside `wine.sif` (see What runs where, below). The full steps and their options are in
+[docs/setup.md](docs/setup.md), section 3. A one-year solve inside `wine.sif` has matched the reference; a full global
+run, and a setup from scratch by someone outside the project, have not yet been done.
+
+**What you supply.**
+- `wine.sif` with SHA-256 `a2b160c76195140ebc47482eb33bb104fc4f2b25949b6f820c888996a7892301`, named `wine.sif`. There is
+  no public download yet; ask the authors. Any other image is refused.
+- Your own GEMPACK licence file `licen.gem`. It is copied owner-only into the Wine prefix and never into this
+  repository.
+- A `base_data` tree holding the files of `cluster_setup/expected_inputs.csv`. There is no working public route for
+  them yet: the default cloud bucket refuses anonymous requests, and the GTAP-AEZ release and the MAgPIE NetCDFs come
+  only from their providers.
+- Access from their owners to the private `gtappy_dev` and `gtap_invest_dev`, as a read-only `GITHUB_TOKEN`.
+
+```bash
+export SCRATCH=/path/to/new_scratch          # must not exist yet; provisioning creates it
+export WINE_SIF=/path/to/wine.sif
+export BASE_DATA=/path/to/base_data
+export NGFS_STACK_ROOT="$SCRATCH/code_tree"
+export YOUR_ACCOUNT=your_slurm_account
+cd /path/to/ngfs_pnas_replication
+python3 -I -B cluster_setup/provision_wine_prefix.py --sif "$WINE_SIF" --licence /path/to/licen.gem --scratch "$SCRATCH"
+python3 cluster_setup/verify_data_requirements.py --expected cluster_setup/expected_inputs.csv \
+  --root base_data="$BASE_DATA" --root runtime="$(dirname "$WINE_SIF")"
+# export GITHUB_TOKEN first (read-only); otherwise setup asks for it and stops if none is given
+NGFS_STACK_ROOT="$NGFS_STACK_ROOT" BASE_DATA="$BASE_DATA" SCRATCH="$SCRATCH" GTAP_SC_WINE_SIF="$WINE_SIF" \
+  ACCOUNT="$YOUR_ACCOUNT" bash cluster_setup/setup_stack.sh
+```
+
+Provisioning builds `$SCRATCH/wineprefix` with your licence. `setup_stack.sh` stages the libraries, the environment
+and the compiled extensions, writes `$NGFS_STACK_ROOT/ngfs_env.sh`, and fills the settings of the full run's project,
+`<repository parent>/projects/ngfs_pnas`, only. Then, inside a Slurm allocation (`docs/setup.md`, step 5):
+
+```bash
+source "$NGFS_STACK_ROOT/ngfs_env.sh"
+python run_ngfs_pnas.py
+```
+
+Each solve runs as `apptainer exec` on `wine.sif` with `WINEPREFIX=$SCRATCH/wineprefix`, binding the scratch root and
+`base_data_dir`. Results go to `<project>/intermediate/` (see Where results live).
+
+**Current Policies.** `run_ngfs_pnas_current_policies.py` uses its own project,
+`<repository parent>/projects/ngfs_pnas_current_policies`, which setup does not configure. Its first run seeds its
+machine settings file and stops. Fill that file and the model keys with the same values the full run's project
+holds, by hand as in Machine settings or with `cluster_setup/setup_config.py --project <that project>`
+(`docs/setup.md`, step 4), then run it inside an allocation.
+
+**When access is missing, these steps stop and say so:**
+- Provisioning refuses an image with another SHA-256.
+- `setup_stack.sh` refuses a private library it cannot fetch.
+- The run refuses before any task if a listed input is absent or differs:
+  - the GTAP release and MAgPIE files are never downloaded and must be placed by hand;
+  - any other missing file is requested through ProjectFlow and kept only on a sha256 match.
+
 ## Machine settings
 
 The project directory is outside the code: `<repository parent>/projects/ngfs_pnas`. Settings are files, never
