@@ -550,9 +550,9 @@ def run(
         'calc_table_si_s6_sector_shares_2023': (
             'SI Table S6. Sector factor payments and production tax as shares of world GDP, 2023 (computed by this project)',
             'Factor payments are the COST endowment payments at purchaser\'s prices (factor-use taxes included); the '
-            'second share adds the production tax. Denominator: world GDP, expenditure side. The shares do not sum to '
-            f'100%: indirect taxes not attributed to sectors are {other_taxes_pct}% '
-            'of world GDP. Full detail in si_s6_*.csv.'),
+            'second share adds the production tax. Denominator: world GDP, expenditure side. The factor-payments-plus-'
+            f'production-tax shares leave a remainder of {other_taxes_pct}% of world GDP: the other indirect taxes, not '
+            'attributed to sectors. The factor-only shares also exclude the production tax. Full detail in si_s6_*.csv.'),
         'calc_table_si_s7_world_sectors_2050': (
             'SI Table S7. World sector output and exports in 2050, percent change vs baseline (computed by this project)',
             'Activity output (qo) at 2023 output values and exports (qxw) at 2023 FOB values, compounded year on year '
@@ -560,8 +560,9 @@ def run(
             'si_s7_sector_output_exports_2050.csv.'),
         'calc_table_si_s8_expenditure_2050': (
             'SI Table S8. World GDP expenditure components in 2050, percent change vs baseline (computed by this project)',
-            'Household (qp), investment (qinv), government (qg), exports including margins (qfobxw + qstxw), imports '
-            '(qmwreg) and GDP (qgdp), each at 2023 values. Chain-linked component changes are not additive '
+            'Household (qp), investment (qinv), government (qg), total exports, imports (qmwreg) and GDP (qgdp), each '
+            'at 2023 values. Total exports add the separately reconstructed levels of non-margin exports (qfobxw) and '
+            'international margins (qstxw), then take the change of that sum; percentage changes are not added. Chain-linked component changes are not additive '
             'contributions to the GDP change. Regional detail in si_s8_expenditure_components_2050.csv.'),
         })
         titles = {tid: (title.replace('(supplied: unstressed clean arm)', '(computed by this project: ES stress in both arms)'), note)
