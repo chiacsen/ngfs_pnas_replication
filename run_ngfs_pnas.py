@@ -296,8 +296,9 @@ def run_project(p):
                 % (supplied, os.path.join(p.user_dir, 'Files/base_data')))
     else:
         p.base_data_dir = os.path.join(p.user_dir, 'Files/base_data')
-    p.data_credentials_path = None
-    p.input_bucket_name = None
+    # The machine settings create_project read, or None (hazelbean's default bucket, without credentials).
+    p.data_credentials_path = getattr(p, 'data_credentials_path', None) or None
+    p.input_bucket_name = getattr(p, 'input_bucket_name', None) or None
     # Check and obtain the manifest's base_data inputs before parameter hydration or any task reads base_data.
     ngfs_pnas_helpers.prepare_base_data_inputs(p)
     # The SEALS processing tile (degrees), which the 3600 sec calibration was fitted on; before the parameters load.
@@ -406,6 +407,18 @@ def create_project(project_name=ngfs_pnas_helpers.PROJECT_NAME):
             raise SystemExit('REFUSING: gtap_extraction_cache_dir = %r is not an absolute path'
                              % settings['gtap_extraction_cache_dir'])
         p.gtap_extraction_cache_dir = settings['gtap_extraction_cache_dir']
+    # Optional machine settings for the existing ProjectFlow cloud fallback that obtains a missing listed input (still
+    # kept only on a sha256 match): a bucket an owner gave you access to, and the path of your own credentials file for
+    # it, which is checked to exist and never opened here. Blank keeps hazelbean's default bucket, without credentials.
+    if settings.get('input_bucket_name'):
+        if any(c.isspace() or c == '/' for c in settings['input_bucket_name']):
+            raise SystemExit('REFUSING: input_bucket_name = %r is not a bucket name' % settings['input_bucket_name'])
+        p.input_bucket_name = settings['input_bucket_name']
+    if settings.get('data_credentials_path'):
+        if not os.path.isabs(settings['data_credentials_path']) or not os.path.isfile(settings['data_credentials_path']):
+            raise SystemExit('REFUSING: data_credentials_path = %r is not an existing absolute file path'
+                             % settings['data_credentials_path'])
+        p.data_credentials_path = settings['data_credentials_path']
     p.ngfs_code_dir = code_dir
     p.parameter_definitions_filename = 'ngfs_pnas_parameters.csv'
     p.output_definitions_filename = 'ngfs_pnas_outputs.csv'

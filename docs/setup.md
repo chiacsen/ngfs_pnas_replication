@@ -111,8 +111,9 @@ manifest; no dataset bytes are changed here):
 `cluster_setup/expected_inputs.csv` (itself locked in `ngfs_pnas_lock.csv`) by exact path, letter case and SHA-256.
 - A file present with the recorded bytes is used as it is, with no network access. A file with other bytes stops the
   run and is never overwritten.
-- A missing file is requested once through ProjectFlow's `p.get_path` (configured shared data roots, then the default
-  cloud bucket) and kept only if its SHA-256 matches. Otherwise the run stops, naming the file, its SHA-256 and where
+- A missing file is requested once through ProjectFlow's `p.get_path` (configured shared data roots, then the cloud
+  bucket: the default one, or the `input_bucket_name` and `data_credentials_path` machine settings when an owner has
+  given you access) and kept only if its SHA-256 matches. Otherwise the run stops, naming the file, its SHA-256 and where
   to place it.
 - The 15 GTAP release files and the seven MAgPIE projection NetCDFs (`iams/cell.land_*.nc`) are never requested:
   place them by hand from your licensed or provider delivery.

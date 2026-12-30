@@ -145,10 +145,14 @@ values and stops, naming what to fill:
 | `stack_root` | The directory holding the five pinned libraries (layout in `docs/setup.md`). |
 | `base_data_dir` | The shared `base_data` tree. Not needed to redraw figures or tables. |
 | `gtap_extraction_cache_dir` | Optional. An absolute directory (for example on scratch) for the per-year CSVs extracted from solved GTAP years. Blank keeps them beside each solution file. Use it when the runs tree is read-only or its disk has a file-count quota: inputs are still read in place, and a cached year is reused only if its input files and reader code are unchanged. |
+| `input_bucket_name` | Optional. A cloud bucket whose owner gave you access, from which the full run requests a missing listed input (kept only on a sha256 match). Blank keeps the default bucket. |
+| `data_credentials_path` | Optional. The absolute path of your own credentials file for that bucket, kept outside this repository; it must exist and is not opened by these checks. Blank requests without credentials. |
 
 The model's own machine keys (cluster host, scratch, Slurm account) are blank in
 `<project>/input/ngfs_pnas_parameters.csv`; fill them there, or let `cluster_setup/setup_stack.sh` fill both files.
-A settings file whose keys differ from its template is refused.
+A settings file whose keys differ from its template is refused. A project seeded before `input_bucket_name` and
+`data_credentials_path` were added gets them, blank, from `cluster_setup/setup_config.py --project <project>
+--parameters-name ngfs_pnas_machine_parameters.csv`, which keeps the values already set.
 
 ## The full run
 
