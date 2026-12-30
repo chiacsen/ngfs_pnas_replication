@@ -76,11 +76,10 @@ This repository contains no source data, binaries, licences, or credentials.
    `e478c98575292cfd0f6655a9fb2ace8757236e5f`, base `sha256:cb052df8a0ec3e697f6a9631de391bf67cc1749a9c536b59b1e4167d6bf71150`).
    The `stable` tag moves and a rebuild is not byte-identical, so building your own from that tag gives a
    different SHA-256, which `provision_wine_prefix.py` and `setup_stack.sh` refuse: you need a copy of this
-   exact file. It is published as the runtime-only prerelease
-   [`wine-sif-20260814`](https://github.com/chiacsen/ngfs_pnas_replication/releases/tag/wine-sif-20260814),
-   with an inventory of its 551 Debian packages, all 337 copyright notices, the upstream sources of its 239
-   source packages, and `SHA256SUMS.txt` for every asset (README, "What you supply", shows the download and
-   check). Assembling those sources and notices is not a legal clearance, and it does not prove that they
+   exact file. It is not available for download: obtaining it awaits an approved recipient-access route. It is
+   held with an inventory of its 551 Debian packages, all 337 copyright notices, the upstream sources of its 239
+   source packages, and `SHA256SUMS.txt` for every asset (README, "What you supply", shows the check of a supplied
+   copy). Assembling those sources and notices is not a legal clearance, and it does not prove that they
    rebuild this exact binary.
 4. **PIK MAgPIE NGFS land-use projections**, delivered for project use under provider terms.
 5. **May 2024 EarthStat crop harvested-area and climate-yield delivery** (`BASE_DATA/crops/earthstat/`),
@@ -312,3 +311,5 @@ Intentionally excluded:
    was not compared variable by variable. The source image was unchanged, and the solver left no running
    process. GEMPACK printed licence warnings during that run. This covers one year. It does not show that
    the paper's results are reproduced, and it does not establish network independence or licence validity.
+6. **Wine container delivery:** no approved recipient-access route for `wine.sif` exists yet, so an outside
+   recipient cannot obtain the tested image.
