@@ -136,6 +136,7 @@ def paper_s6_tables(p):
         raise SystemExit('REFUSING: paper_s6_tables reads this project\'s own outputs, so it runs only for computed data')
     import ngfs_pnas_sector_tables
     helpers.configure_computed_sources(p)
+    p.paper_results_sector_labels_path = helpers.locked_definition_path('gtapv7_c26_labels.csv')
     p.paper_s6_tables_manifest = ngfs_pnas_sector_tables.s6_tables(p)
     return p
 
@@ -157,6 +158,7 @@ def paper_s7_s8_tables(p):
         raise SystemExit('REFUSING: paper_s7_s8_tables reads this project\'s own outputs, so it runs only for computed data')
     import ngfs_pnas_sector_tables
     helpers.configure_computed_sources(p)
+    p.paper_results_sector_labels_path = helpers.locked_definition_path('gtapv7_c26_labels.csv')
     p.paper_s7_s8_tables_manifest = ngfs_pnas_sector_tables.s7_s8_tables(p)
     return p
 

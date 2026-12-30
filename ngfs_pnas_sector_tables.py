@@ -175,6 +175,37 @@ def _rows(base, baseline, scenario, extra):
     return rows
 
 
+def read_sector_names(path, expected_labels):
+    """{sector label: name} from the locked labels file (gtapv7_c26_id, _label, _name), after checking that its labels
+    are unique, its names nonempty and its labels exactly `expected_labels`."""
+    frame = pd.read_csv(path, encoding='utf-8-sig', dtype=str)
+    if not {'gtapv7_c26_label', 'gtapv7_c26_name'} <= set(frame.columns):
+        raise ValueError(f'{path} lacks gtapv7_c26_label or gtapv7_c26_name')
+    labels, names = frame['gtapv7_c26_label'].str.strip(), frame['gtapv7_c26_name'].fillna('').str.strip()
+    if labels.duplicated().any():
+        raise ValueError(f'Duplicate sector labels in {path}: {sorted(labels[labels.duplicated()])}')
+    if (names == '').any() or (labels == '').any():
+        raise ValueError(f'Empty sector label or name in {path}')
+    if set(labels) != set(expected_labels):
+        raise ValueError(f'Sector labels in {path} differ from the model sectors: missing '
+                         f'{sorted(set(expected_labels) - set(labels))}, extra {sorted(set(labels) - set(expected_labels))}')
+    return dict(zip(labels, names))
+
+
+def with_sector_names(table, names):
+    """`table` with sector_name inserted after sector_label, joined by label; every other column unchanged."""
+    out = table.copy()
+    out.insert(out.columns.get_loc('sector_label') + 1, 'sector_name', out['sector_label'].map(names))
+    if out['sector_name'].isna().any():
+        raise ValueError(f'No sector name for {sorted(set(out.sector_label[out.sector_name.isna()]))}')
+    return out
+
+
+def _file_record(kind, path):
+    path = Path(path)
+    return {'kind': kind, 'path': str(path), 'size_bytes': path.stat().st_size, 'sha256': gdp.sha256_file(path)}
+
+
 def build_s7_table(vos, vxw, growth, scenarios=S7_SCENARIOS):
     """S7: activity output (qo, 2023 VOS weights) and exports (qxw, 2023 VXW weights) by sector, region and world.
 
@@ -262,8 +293,11 @@ def s6_tables(p):
                              getattr(p, 'paper_results_baseline_base_gdp_sha256', None))
     sums = read_sum_har(path)
     tables = build_s6_tables(sums['GDPE'], sums['GDPI'], sums['COST'])
+    names = read_sector_names(p.paper_results_sector_labels_path, sums['COST'].index.get_level_values(0))
+    tables[S6_FILENAMES[0]] = with_sector_names(tables[S6_FILENAMES[0]], names)
+    sources = [_sum_record('sum_har', BASELINE, path), _file_record('sector_labels', p.paper_results_sector_labels_path)]
     return gdp.write_gdp_tables_and_manifest(tables, p.cur_dir, target=p.paper_results_target, origin='gtap_sum_har',
-                                             sources=[_sum_record('sum_har', BASELINE, path)], filenames=S6_FILENAMES,
+                                             sources=sources, filenames=S6_FILENAMES,
                                              manifest_name='paper_s6_tables_manifest.json')
 
 
@@ -298,7 +332,10 @@ def s7_s8_tables(p, open_har=None, open_sl4=None):
             sources.append(_sum_record('sum_har', chain, own))
         growth[chain], records = gdp.read_chain_variables_from_sl4_dir(directory, chain, variables, open_sl4=open_sl4)
         sources += records
-    tables = dict(zip(S7_S8_FILENAMES, (build_s7_table(vos, vxw, growth), build_s8_table(sums['GDPE'], growth))))
+    names = read_sector_names(p.paper_results_sector_labels_path, sums['COST'].index.get_level_values(0))
+    sources.append(_file_record('sector_labels', p.paper_results_sector_labels_path))
+    s7 = with_sector_names(build_s7_table(vos, vxw, growth), names)
+    tables = dict(zip(S7_S8_FILENAMES, (s7, build_s8_table(sums['GDPE'], growth))))
     return gdp.write_gdp_tables_and_manifest(tables, p.cur_dir, target=p.paper_results_target, origin='gtap_sl4_runs',
                                              sources=sources, filenames=S7_S8_FILENAMES,
                                              manifest_name='paper_s7_s8_tables_manifest.json')
