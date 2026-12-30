@@ -125,16 +125,6 @@ def build_task_tree(p):
     p.extended_vars_task = p.add_task(gtappy_tasks.extended_vars, parent=p.econ_results_task)
     p.bio_results_task = p.add_task(gtap_invest_tasks.bio_results)
 
-    # Model report: figures from ngfs_pnas_figures.csv and the HTML report. skip_existing=0 where a task guards its
-    # own outputs, so a rerun repairs a missing file.
-    from gtap_invest_viz import gtap_invest_viz_tasks
-    p.report_parent_task = p.add_task(gtap_invest_viz_tasks.gtap_invest_report)
-    p.get_vars_task = p.add_task(gtap_invest_viz_tasks.get_all_extended_vars, parent=p.report_parent_task, creates_dir=False)
-    p.visualize_task = p.add_task(gtap_invest_viz_tasks.visualize_all_variables, parent=p.report_parent_task, skip_existing=0)
-    p.summary_task = p.add_task(gtap_invest_viz_tasks.generate_summary_table, parent=p.report_parent_task)
-    p.report_task = p.add_task(gtap_invest_viz_tasks.generate_automated_report, parent=p.report_parent_task, skip_existing=0)
-    p.manuscript_task = p.add_task(gtap_invest_viz_tasks.generate_manuscript, parent=p.report_parent_task, skip_existing=0)
-
     # The paper (ngfs_pnas_tasks), from this project's own results: GDP tables, SI data, figures, tables.
     p.paper_gdp_tables_task = p.add_task(ngfs_pnas_tasks.paper_gdp_tables)
     p.paper_si_data_task = p.add_task(ngfs_pnas_tasks.paper_si_data)

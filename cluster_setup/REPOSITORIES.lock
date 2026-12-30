@@ -1,4 +1,4 @@
-# The six pinned shared libraries, read by setup_stack.sh. Derived from ngfs_pnas cluster_setup/REPOSITORIES.lock
+# The five pinned shared libraries, read by setup_stack.sh. Derived from ngfs_pnas cluster_setup/REPOSITORIES.lock
 # at commit 727af0a3ef12e5431fedd32226bc7cdeb24c50f8 (MIT, copyright (c) 2026 Justin Johnson); see NOTICE.md.
 #
 # The commit is authoritative (branches move); setup_stack.sh checks out each one and refuses any row without a full
@@ -12,4 +12,3 @@ seals_dev            jandrewjohnson/seals                fix/project-aoi-column-
 gtappy_dev           jandrewjohnson/gtappy_dev           fix/extraction-cache                   0555dea50cce3a9fcd499666ed27651185bcdfca  private
 global_invest_dev    NatCapTEEMs/global_invest_dev       fix/erosion-damage-coefficient         1aadd8fdda45563a8ff2d3df43c4936b959dda7a  public
 gtap_invest_dev      jandrewjohnson/gtap_invest_dev      fix/extraction-cache                   b5fed7f7a178c8c219819202603ffc262fb5bbec  private
-gtap_invest_viz      jandrewjohnson/gtap_invest_viz      fix/clean-es-reporting-20261110        897fe1d2328dc73d2a26460190c596d3936e2cc3  private

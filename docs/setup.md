@@ -1,6 +1,6 @@
 # Setup and External Data Requirements
 
-This document describes how to stage the six pinned shared libraries, environment, and external
+This document describes how to stage the five pinned shared libraries, environment, and external
 data the NGFS-PNAS project needs, without relying on the old `ngfs_pnas` checkout.
 
 **Attribution.** The files in `cluster_setup/` are derived from `ngfs_pnas` at commit
@@ -22,7 +22,7 @@ are carried verbatim from `727af0a`.
 
 | Variable | Purpose | Notes |
 |---|---|---|
-| `NGFS_STACK_ROOT` (setup only) | Tree holding the six pinned shared libraries | Must use the exact `stack_path` layout below; recorded as `stack_root` in the project's settings file |
+| `NGFS_STACK_ROOT` (setup only) | Tree holding the five pinned shared libraries | Must use the exact `stack_path` layout below; recorded as `stack_root` in the project's settings file |
 | `BASE_DATA` (setup only) | Shared geospatial, crop, land, and GTAP data tree | External to Git; read-only; recorded as `base_data_dir` |
 | project directory | `<repository parent>/projects/ngfs_pnas` (`input/`, `intermediate/`, `output/`) | Fixed by `ngfs_pnas_helpers.project_dir_for`, not a setting; never put symlinks in `input/` |
 
@@ -31,7 +31,7 @@ These variables are read by `setup_stack.sh` only. The run files read `stack_roo
 | `SCRATCH` | Fast scratch root for `wineprefix/` and temporary files | One word (no spaces, `,`, `:`, or `%`) |
 | `GTAP_SC_WINE_SIF` | Path to tested Apptainer Wine container (`wine.sif`) | Required on Linux/MSI for GEMPACK solves |
 
-Expected six-library layout under `NGFS_STACK_ROOT` (matching `cluster_setup/REPOSITORIES.lock` and
+Expected five-library layout under `NGFS_STACK_ROOT` (matching `cluster_setup/REPOSITORIES.lock` and
 `ngfs_pnas_lock.csv`):
 
 ```text
@@ -41,7 +41,6 @@ Expected six-library layout under `NGFS_STACK_ROOT` (matching `cluster_setup/REP
   gtappy/gtappy_dev/                # 0555dea50cce3a9fcd499666ed27651185bcdfca (private, CC BY-NC-SA 4.0 with contributor licence agreement)
   global_invest/global_invest_dev/  # 1aadd8fdda45563a8ff2d3df43c4936b959dda7a (public, MIT)
   gtap_invest/gtap_invest_dev/      # b5fed7f7a178c8c219819202603ffc262fb5bbec (private, CC BY-NC-SA 4.0 with contributor licence agreement)
-  gtap_invest/gtap_invest_viz/      # 897fe1d2328dc73d2a26460190c596d3936e2cc3 (private, no licence file in the pinned tree)
 ```
 
 ---
@@ -133,7 +132,7 @@ What this does not yet establish:
   not on a complete inventory of runtime inputs.
 
 The supplied-table runs need none of `BASE_DATA`, the GTAP data or a GEMPACK licence, but they do import the pinned
-stack, so they need the six libraries and the Python environment. `requirements-figures.txt` alone covers only the
+stack, so they need the five libraries and the Python environment. `requirements-figures.txt` alone covers only the
 drawing functions called directly (`ngfs_pnas_figures.run_paper_figures`, `ngfs_pnas_tables.run`).
 
 ---
@@ -169,7 +168,7 @@ default `python3`).
    python3 cluster_setup/verify_data_requirements.py --fingerprint --base-data "$BASE_DATA"
    ```
 
-3. **Stage the six shared libraries, environment, and Cython extensions:**
+3. **Stage the five shared libraries, environment, and Cython extensions:**
    ```bash
    NGFS_STACK_ROOT="$SCRATCH/code_tree" \
    BASE_DATA="$BASE_DATA" \
@@ -184,7 +183,7 @@ default `python3`).
      pre-existing checkout is dirty or its `HEAD` differs from `REPOSITORIES.lock`, `setup_stack.sh`
      refuses immediately. Use an owner-approved deployment already at the pinned commits rather
      than creating a second developer clone or worktree.
-   - For private repositories (`gtappy_dev`, `gtap_invest_dev`, `gtap_invest_viz`), export a
+   - For private repositories (`gtappy_dev`, `gtap_invest_dev`), export a
      read-only `GITHUB_TOKEN` (used via a temporary `0600` credential store and deleted on exit).
    - `hazelbean_dev` and `seals_dev` ship `.pyx` sources and require a C compiler; `setup_stack.sh`
      runs `python setup.py build_ext --inplace` in both repositories and verifies that both compiled
@@ -246,7 +245,7 @@ default `python3`).
   `base_data` or GEMPACK.
 - **Model stack on macOS / non-Linux:** `cluster_setup/environment.lock.txt` cannot be resolved
   directly on macOS because it pins `linux-64` builds. Create a local conda-forge Python 3.13
-  environment with matching geospatial/scientific packages, stage the six repositories under
+  environment with matching geospatial/scientific packages, stage the five repositories under
   `NGFS_STACK_ROOT` in the layout above, and compile the Cython extensions in
   `hazelbean/hazelbean_dev` and `seals/seals_dev` with `python setup.py build_ext --inplace`.
   GEMPACK/Wine cluster solves require Linux x86-64 with Apptainer.
@@ -261,14 +260,14 @@ default `python3`).
 ## 5. What Is Included vs Excluded in `cluster_setup/`
 
 Included (`cluster_setup/DISTRIBUTION.txt`):
-- `REPOSITORIES.lock` (six pinned shared libraries only; no `ngfs_pnas` row)
+- `REPOSITORIES.lock` (five pinned shared libraries only; no `ngfs_pnas` row)
 - `environment.lock.txt` (verbatim from `ngfs_pnas` `727af0a`)
 - `expected_inputs.csv` (385-file partial manifest from `ngfs_pnas` `727af0a`, verbatim except one row: `seals/static_regressors/travel_time_to_market_mins.tif` records the current bytes after a header-only NoData tag repair on 2026-11-19; the pinned SEALS allocation reads this raster's raw full-resolution pixel values and does not use its NoData tag, statistics or overviews; the row's `identity_basis` gives the superseded hash. A full comparison of all 8,398,080,000 values and of the geometry of the original and current files found them identical (MSI job 11747308))
 - `verify_data_requirements.py` (standalone manifest verification and `base_data` fingerprinting)
 - `provision_wine_prefix.py` (Wine prefix and GEMPACK licence provisioning)
 - `setup_config.py` (package-owned `input_template/ngfs_pnas_parameters.csv` configuration helper)
 - `write_code_manifest.py` (`STAGED_OK` manifest generator for staged repositories and `.so` files)
-- `setup_stack.sh` (six-library clone, environment, Cython build, config, and manifest staging)
+- `setup_stack.sh` (five-library clone, environment, Cython build, config, and manifest staging)
 
 Intentionally excluded:
 - Old `ngfs_pnas` cluster stage wrappers (`stages/run_ngfs_pnas_*.py`) and Slurm launcher templates

@@ -10,7 +10,7 @@ project layout and one set of refusals:
     which hazelbean to import is itself a machine setting;
   - the machine settings (stack_root, base_data_dir), read from <project>/input/ngfs_pnas_machine_parameters.csv,
     seeded from input_template/ with blank values the first time, never from the command line or the environment;
-  - the pinned code: the six shared libraries at the commits and trees ngfs_pnas_lock.csv names, each with no
+  - the pinned code: the five shared libraries at the commits and trees ngfs_pnas_lock.csv names, each with no
     tracked edits, imported from the stack the settings give, and the locked project files at their sha256;
   - the global production configuration (every scenario row global, the reviewed scenario, stress and
     parameter definitions);
@@ -35,10 +35,10 @@ without it for basic map/scenario validation.
 For the stage run files it holds the task selections (service_selection, only_selection, and the
 tree walkers tasks_to_switch_off and tasks_for_only), which a run file sets as p.task_selection and
 run_project applies after the build; the input checks a stage makes before it runs
-(require_service_inputs, require_export_inputs, require_report_inputs); the definitions guard
-run_project applies before the build (guard_run_definitions); and the two single-block trees of the
-stages that do not build the science tree: build_report_tree for the report, and
-build_bio_results_tree with configure_bio_results and require_bio_results_complete for the collector.
+(require_service_inputs, require_export_inputs); the definitions guard
+run_project applies before the build (guard_run_definitions); and the single-block tree of the
+stage that does not build the science tree: build_bio_results_tree with configure_bio_results and
+require_bio_results_complete for the collector.
 """
 import csv
 import hashlib
@@ -60,8 +60,7 @@ PARAMETERS = 'ngfs_pnas_parameters.csv'
 MACHINE_PARAMETERS = 'ngfs_pnas_machine_parameters.csv'
 EDITABLE_PARAMETERS = (MACHINE_PARAMETERS,)
 LIBRARY_MODULES = {'hazelbean_dev': 'hazelbean', 'seals_dev': 'seals', 'gtappy_dev': 'gtappy',
-                   'global_invest_dev': 'global_invest', 'gtap_invest_dev': 'gtap_invest',
-                   'gtap_invest_viz': 'gtap_invest_viz'}
+                   'global_invest_dev': 'global_invest', 'gtap_invest_dev': 'gtap_invest'}
 # The project's own modules, locked by sha256: run_ngfs_pnas.py (adapted from ngfs_pnas at SOURCE_COMMIT; its docstring
 # says how) and this module (its second part from ngfs_service_runs.py at SOURCE_COMMIT).
 PROJECT_MODULES = ('run_ngfs_pnas', 'ngfs_pnas_helpers')
@@ -308,8 +307,8 @@ def verify_definition_copies(definitions, package_dir=PACKAGE_DIR):
 def stage_project_definitions(project_dir, lock_path=LOCK_PATH, package_dir=PACKAGE_DIR):
     """Seed the project's input/ with every locked ngfs_pnas definition, or refuse before writing any.
 
-    Some pinned library code reads definitions from <project>/input/ directly (the erosion dependency table,
-    the report's figures and sections lists), not through get_path, so the reviewed copies must be there.
+    Some pinned library code reads definitions from <project>/input/ directly (the erosion dependency table),
+    not through get_path, so the reviewed copies must be there.
     For each locked definition copied from ngfs_pnas (the package's own definitions are not):
       - absent from input/: copied from input_template/;
       - present and byte-equal: reused;
@@ -1212,10 +1211,8 @@ def guard_run_definitions(code_dir, project_dir, scenario_definitions_filename=N
 
 # The 2023 initial solve, the baseline, Current Policies, and noclimate (the land maps of its clean arm).
 CURRENT_POLICIES_ROWS = ('baseline_ignore_dependencies_initial', 'baseline_ignore_dependencies', 'current_policies', 'noclimate')
-# Tasks that need all ten scenarios (the paper's) or draw the paper's all-scenario figure list (the model report).
-ALL_SCENARIO_TASKS = ('paper_gdp_tables', 'paper_si_data', 'paper_s3_6_data', 'paper_figures', 'paper_tables',
-                      'gtap_invest_report', 'get_all_extended_vars', 'visualize_all_variables', 'generate_summary_table',
-                      'generate_automated_report', 'generate_manuscript')
+# Tasks that need all ten scenarios: the paper's.
+ALL_SCENARIO_TASKS = ('paper_gdp_tables', 'paper_si_data', 'paper_s3_6_data', 'paper_figures', 'paper_tables')
 RELEASE_PREFIX = 'gtappy/cge_releases/gtapv7-aez-rd/'
 
 
@@ -1492,30 +1489,6 @@ def require_export_inputs(p):
                if not os.path.isfile(os.path.join(es_dir, service + '_interpolated.csv'))]
     if missing:
         raise SystemExit('REFUSING export: missing seam tables: ' + ', '.join(missing))
-
-
-def build_report_tree(p):
-    """Only gtap_invest's reporting block, after the shared paths it reads; the manuscript is skipped."""
-    from gtap_invest import gtap_invest_initialize_project
-    gtap_invest_initialize_project.publish_shared_paths(p)
-    gtap_invest_initialize_project.add_reporting_tasks(p)
-
-
-# The report run skips the manuscript, which needs the paper text input: the run file sets this.
-REPORT_TASKS_TO_SKIP = ('generate_manuscript',)
-
-
-def extracted_results_present(project_dir):
-    """The QGDP extended-variable files extraction wrote, one per aggregation."""
-    import glob
-    return sorted(glob.glob(os.path.join(project_dir, 'intermediate', 'econ_results', 'extended_vars',
-                                         '*', 'QGDP_extended.csv')))
-
-
-def require_report_inputs(p):
-    if not extracted_results_present(p.project_dir):
-        raise SystemExit('REFUSING report: no extracted results under %s'
-                         % os.path.join(p.project_dir, 'intermediate', 'econ_results', 'extended_vars'))
 
 
 # ---------------------------------------------------------------------------

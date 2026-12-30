@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stage the SIX pinned shared libraries, micromamba environment, compiled Cython extensions,
+# Stage the FIVE pinned shared libraries, micromamba environment, compiled Cython extensions,
 # and project configuration for ngfs_pnas_replication without an old ngfs_pnas checkout.
 #
 # Derived from ngfs_pnas cluster_setup/setup_msi.sh at commit
@@ -15,7 +15,7 @@
 # fills, so running them needs no environment variable.
 #
 # Settings (all from the environment, printed before acting):
-#   NGFS_STACK_ROOT (or V)  staged six-library tree                       [$SCRATCH/code_tree]
+#   NGFS_STACK_ROOT (or V)  staged five-library tree                      [$SCRATCH/code_tree]
 #   SCRATCH                 scratch root holding wineprefix/ and wine.sif [/scratch.global/$USER]
 #   PROJECT                 not a setting: the project directory is the one the launcher uses
 #                           (ngfs_pnas_helpers.project_dir_for); a PROJECT that differs is refused
@@ -68,7 +68,7 @@ PROJECT=$DERIVED_PROJECT
 
 [ -f "$LOCK" ] || die "missing $LOCK beside setup_stack.sh"
 
-# Validate REPOSITORIES.lock: exactly the six pinned shared libraries, each with a full 40-char commit, and each
+# Validate REPOSITORIES.lock: exactly the five pinned shared libraries, each with a full 40-char commit, and each
 # row naming the same repository, branch and commit as ngfs_pnas_lock.csv, which the run itself checks at startup.
 "$HELPER_PYTHON" - "$LOCK" "$PACKAGE_ROOT/ngfs_pnas_lock.csv" <<'LOCKCHECK' || die "$LOCK is malformed or disagrees with ngfs_pnas_lock.csv (above). Nothing was changed."
 import csv, re, sys
@@ -78,7 +78,6 @@ expected = {
     'gtappy_dev',
     'global_invest_dev',
     'gtap_invest_dev',
-    'gtap_invest_viz',
 }
 seen = []
 problems = []
@@ -125,7 +124,7 @@ if problems:
 LOCKCHECK
 
 if [ "$CHECK_LOCK_ONLY" = 1 ]; then
-  echo "OK: $LOCK pins the six shared libraries with 40-character commits, matching ngfs_pnas_lock.csv"
+  echo "OK: $LOCK pins the five shared libraries with 40-character commits, matching ngfs_pnas_lock.csv"
   exit 0
 fi
 
@@ -144,7 +143,6 @@ devstack_path() {
     gtappy_dev)        echo gtappy/gtappy_dev ;;
     global_invest_dev) echo global_invest/global_invest_dev ;;
     gtap_invest_dev)   echo gtap_invest/gtap_invest_dev ;;
-    gtap_invest_viz)   echo gtap_invest/gtap_invest_viz ;;
     *) die "no stack path for lock entry '$1'" ;;
   esac
 }
@@ -228,7 +226,7 @@ LAUNCHER_SETTINGS=(--parameters-name ngfs_pnas_machine_parameters.csv --set stac
 "$HELPER_PYTHON" "$TOOLS/setup_config.py" --project "$PROJECT" --conflicts-only "${LAUNCHER_SETTINGS[@]}" \
   || die "PROJECT $PROJECT already holds a different stack_root or base_data_dir. Pass matching settings."
 
-step "1/5  the six pinned shared libraries"
+step "1/5  the five pinned shared libraries"
 # Pre-flight all pre-existing repositories BEFORE cloning or touching the network.
 # Never switch HEAD in place on a pre-existing repository: it may be a live shared checkout
 # used by another model. Only freshly created deployments owned by this invocation run checkout.
@@ -308,7 +306,7 @@ HELPER_PYTHON=$(command -v python)
 echo "  python: $HELPER_PYTHON ($("$HELPER_PYTHON" -V 2>&1))"
 
 step "3/5  hazelbean and SEALS Cython extensions"
-export PYTHONPATH="$STACK_ROOT/hazelbean/hazelbean_dev:$STACK_ROOT/gtappy/gtappy_dev:$STACK_ROOT/seals/seals_dev:$STACK_ROOT/global_invest/global_invest_dev:$STACK_ROOT/gtap_invest/gtap_invest_dev:$STACK_ROOT/gtap_invest/gtap_invest_viz:$PACKAGE_ROOT"
+export PYTHONPATH="$STACK_ROOT/hazelbean/hazelbean_dev:$STACK_ROOT/gtappy/gtappy_dev:$STACK_ROOT/seals/seals_dev:$STACK_ROOT/global_invest/global_invest_dev:$STACK_ROOT/gtap_invest/gtap_invest_dev:$PACKAGE_ROOT"
 export PROJ_DATA="$CONDA_PREFIX/share/proj"
 export GDAL_NUM_THREADS=1
 for source in "$STACK_ROOT/hazelbean/hazelbean_dev" "$STACK_ROOT/seals/seals_dev"; do
@@ -355,7 +353,7 @@ done < "$LOCK"
 
 step "ready (no job submitted)"
 cat <<EOF
-Six pinned shared libraries and environment are staged at $STACK_ROOT.
+Five pinned shared libraries and environment are staged at $STACK_ROOT.
 Project $PROJECT is configured; its launcher settings are in
   $PROJECT/input/ngfs_pnas_machine_parameters.csv
 

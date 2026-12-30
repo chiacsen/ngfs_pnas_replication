@@ -11,10 +11,11 @@ ES10/20/30 stress in both arms, and the two are not interchangeable.
 
 **Access.** The reviewed code is the `fix/extraction-cache-pins` branch of this repository
 (<https://github.com/chiacsen/ngfs_pnas_replication/tree/fix/extraction-cache-pins>). A branch you can clone is not
-a validated release. Of the six libraries pinned in `ngfs_pnas_lock.csv`, `hazelbean_dev` and `seals_dev` are public
-at their pinned commits; `gtappy_dev`, `gtap_invest_dev` and `gtap_invest_viz` are private repositories, so their
-pinned commits need access from their owners; and the `global_invest_dev` pin is not yet published. Every run file,
-including the figure and table runs, imports all six, so a public clone alone cannot set up either way to run.
+a validated release. Of the five libraries pinned in `ngfs_pnas_lock.csv`, `hazelbean_dev` and `seals_dev` are public
+at their pinned commits; `gtappy_dev` and `gtap_invest_dev` are private repositories, so their pinned commits need
+access from their owners; and the `global_invest_dev` pin is not yet published. Every run file, including the figure
+and table runs, checks all five at startup, so a public clone alone cannot set up either way to run. The paper's
+figures and tables come from this repository's own modules; the general model report is not part of it.
 
 The modelling assumptions, the parameters that change during a run, and the open sensitivity questions are in
 [docs/assumptions_and_sensitivity.md](docs/assumptions_and_sensitivity.md). No structural sensitivity case there has
@@ -44,7 +45,7 @@ only if it matches. That list is partial, and a route to obtain these files is n
 
 ## Prerequisites and licences
 
-- **Six libraries** at the commits in `ngfs_pnas_lock.csv`. Each is checked at startup, and a wrong commit, a wrong
+- **Five libraries** at the commits in `ngfs_pnas_lock.csv`. Each is checked at startup, and a wrong commit, a wrong
   tree or tracked edits are refused:
 
   | Library | Commit | Licence (in its own tree) |
@@ -54,7 +55,6 @@ only if it matches. That list is partial, and a route to obtain these files is n
   | gtappy_dev | `0555dea50cce3a9fcd499666ed27651185bcdfca` | CC BY-NC-SA 4.0, contributor licence agreement |
   | global_invest_dev | `1aadd8fdda45563a8ff2d3df43c4936b959dda7a` | MIT |
   | gtap_invest_dev | `b5fed7f7a178c8c219819202603ffc262fb5bbec` | CC BY-NC-SA 4.0, contributor licence agreement |
-  | gtap_invest_viz | `897fe1d2328dc73d2a26460190c596d3936e2cc3` | no licence file in the pinned tree |
 
   The pinned libraries check that every year of a separately scheduled policy chain has completed, and read mixed
   endogenous/exogenous solution variables at their recorded positions. Unit tests and a real solution-file comparison
@@ -83,7 +83,7 @@ values and stops, naming what to fill:
 
 | Key | Meaning |
 |---|---|
-| `stack_root` | The directory holding the six pinned libraries (layout in `docs/setup.md`). |
+| `stack_root` | The directory holding the five pinned libraries (layout in `docs/setup.md`). |
 | `base_data_dir` | The shared `base_data` tree. Not needed to redraw figures or tables. |
 | `gtap_extraction_cache_dir` | Optional. An absolute directory (for example on scratch) for the per-year CSVs extracted from solved GTAP years. Blank keeps them beside each solution file. Use it when the runs tree is read-only or its disk has a file-count quota: inputs are still read in place, and a cached year is reused only if its input files and reader code are unchanged. |
 
@@ -113,8 +113,7 @@ then stages the reviewed definitions from `input_template/` into `<project>/inpu
    afeall conversion, timber bounds, zeroed regions and stress chains.
 4. **GTAP ES passes** just_es and just_es_clean: the combined and annual afeall inputs of each, then the solve of
    every chain.
-5. **Extraction and model report:** extended-variable CSVs, the ES shocks gathered in `bio_results`, and the
-   model's figures and HTML report.
+5. **Extraction:** extended-variable CSVs and the ES shocks gathered in `bio_results`.
 6. **The paper** (`ngfs_pnas_tasks.py`), from this run only: the seven GDP tables, the SI data, then the figures and
    tables.
 
@@ -192,8 +191,8 @@ the clean arm reads). That covers GTAP just_cc, SEALS, all five ES services, the
 `current_policies`, extraction, and three GDP tables with one figure, from the solves this project just made. The
 figure and tables share one manifest, written last; a rerun reuses them only when every file matches it exactly.
 
-It leaves out the other seven NGFS scenarios, the ES10/20/30 stress chains (their shocks are exported, not solved),
-the model report and the five paper tasks, which need all ten scenarios. The full run solves every one of them, the
+It leaves out the other seven NGFS scenarios, the ES10/20/30 stress chains (their shocks are exported, not solved)
+and the five paper tasks, which need all ten scenarios. The full run solves every one of them, the
 stress chains in both arms. `run_project` keeps the rows only after every production check and all configuration
 have run on the full rows (`ngfs_pnas_helpers.keep_scenario_rows`). Before any task runs, that check refuses a
 changed production choice, a switched-off prerequisite task, a kept row that differs from the production file, a
@@ -237,7 +236,7 @@ Everything is under `<project>/intermediate/`, one directory per task, named aft
 | `stitched_lulc_simplified_scenarios/` | the SEALS maps by scenario and year | `stitched_lulc_simplified_scenarios` |
 | `es_shocks/`, `es_shock_export/` | each service's shock CSVs, and the exported set | the service task groups, `es_shock_export` |
 | `combined_afeall_<pass>/`, `annual_afeall_inputs_<pass>/` | each pass's afeall shock HARs, as levels and year on year | the assemblers |
-| `econ_results/`, `bio_results/`, `gtap_invest_report/` | extracted variables, the shocks fed in, the model report | extraction and report tasks |
+| `econ_results/`, `bio_results/` | extracted variables, the shocks fed in | extraction tasks |
 | `paper_gdp_tables/` | the seven GDP tables | `paper_gdp_tables` |
 | `paper_si_data/`, `paper_s3_6_data/` | the SI figure data | `paper_si_data`, `paper_s3_6_data` |
 | `paper_figures/<source>/`, `paper_tables/<source>/` | the paper's figures and tables, `<source>` = `computed` or `supplied` | `paper_figures`, `paper_tables` |
@@ -277,7 +276,7 @@ directory with outputs but no manifest is refused as incomplete.
 | `ngfs_pnas_tasks.py` | The paper tasks and where each reads. |
 | `ngfs_pnas_gdp_tables.py`, `ngfs_pnas_si_figures.py`, `ngfs_pnas_figures.py`, `ngfs_pnas_tables.py` | The GDP extraction, the SI data and the renderers. |
 | `ngfs_pnas_helpers.py` | Startup checks (placement, settings, pins, locked files, global configuration) and single-stage run selections. |
-| `ngfs_pnas_lock.csv` | The six library pins and the sha256 of every locked definition and project module. |
+| `ngfs_pnas_lock.csv` | The five library pins and the sha256 of every locked definition and project module. |
 | `input_template/` | Scenario, ES stress, parameter, output and figure definitions, and the machine settings template. |
 | `paper_figures/`, `paper_tables/` | The supplied tables and images, with their inventories and provenance. |
 | `cluster_setup/`, `docs/setup.md` | Staging the pinned stack, the Wine prefix and the data checks on a cluster. |

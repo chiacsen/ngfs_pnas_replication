@@ -5,7 +5,7 @@
 A shorter demonstration for reviewers. It does NOT produce the paper's results. It runs, all global: the 2023 initial
 solve, the baseline, current_policies and noclimate (just_cc), SEALS, the five ES services, current_policies' just_es
 and just_es_clean passes, extraction, and current_policies_gdp. It leaves out the other seven scenarios, the ES10/20/30
-stress chains (their shocks are exported, not solved), the model report and the paper tasks. The project is
+stress chains (their shocks are exported, not solved) and the paper tasks. The project is
 <repository parent>/projects/ngfs_pnas_current_policies. README.md ("One scenario") says what is checked.
 """
 import ngfs_pnas_helpers
