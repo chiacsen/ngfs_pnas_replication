@@ -66,10 +66,11 @@ def package_root():
 
 
 # Keys with no defensible default. A run that reaches the solve dispatch without these fails, so
-# they are reported as MISSING rather than written blank and forgotten.
+# they are reported as MISSING rather than written blank and forgotten. sc_env_dir and sc_proj_data
+# are not required: blank, the policy chains solve one after another inside the job; set, each chain
+# is submitted as its own Slurm job (gtap_invest_tasks.can_fan_out_chains).
 REQUIRED_FOR_CLUSTER_SOLVE = (
-    'sc_ssh_host', 'sc_scratch', 'sc_slurm_account', 'sc_slurm_partition',
-    'sc_env_dir', 'sc_proj_data', 'sc_base_data_dir',
+    'sc_ssh_host', 'sc_scratch', 'sc_slurm_account', 'sc_slurm_partition', 'sc_base_data_dir',
 )
 # Keys that must be non-blank for any run, cluster or not.
 ALWAYS_REQUIRED = ('preferred_modality', 'modality_rank', 'region_correspondence_label')

@@ -230,7 +230,17 @@ default `python3`).
      `GTAP_SC_ENV_DIR`) names the environment, the policy chains are submitted as separate Slurm jobs
      from inside the allocation (`gtap_invest_tasks.can_fan_out_chains`), using the `sc_slurm_*`
      settings in `<project>/input/ngfs_pnas_parameters.csv`. `setup_stack.sh` writes `sc_env_dir`, so
-     this is the default. Both must be blank for the chains to solve one after another in the job.
+     this is the default, for the full run (nine policy chains in the climate pass) and for Current Policies
+     (two, `current_policies` and `noclimate`; the ES passes apply the same test to the same rows). Each chain job
+     requests `sc_slurm_account` and `sc_slurm_partition`, and `sc_slurm_mem`, `sc_slurm_cpus` and
+     `sc_slurm_time`, which setup leaves blank, so the pinned gtappy defaults apply: 16G, 4 CPUs,
+     24:00:00, and a whole node each (`--exclusive`, unless `sc_slurm_exclusive` is `no`).
+     `sc_max_concurrent_chains` (setup writes 1) caps how many run at once. These are requests, not
+     measured needs.
+   - **Chains inside the job instead.** `sc_env_dir` must be blank and `GTAP_SC_ENV_DIR` unset. After
+     setup, run `python3 cluster_setup/setup_config.py --project <project> --set sc_env_dir= --set sc_proj_data=`,
+     or blank them by hand in `<project>/input/ngfs_pnas_parameters.csv`. Rerunning `setup_stack.sh`
+     writes them again.
    - **Exercised so far:** only the in-job path, with the project's `sc_env_dir` blank and
      `GTAP_SC_ENV_DIR` unset, in the Current Policies climate-pass solves. The default multi-chain
      execution with separate chain jobs has not been validated.

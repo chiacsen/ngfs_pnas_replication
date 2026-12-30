@@ -119,7 +119,9 @@ python run_ngfs_pnas.py
 ```
 
 Each solve runs as `apptainer exec` on `wine.sif` with `WINEPREFIX=$SCRATCH/wineprefix`, binding the scratch root and
-`base_data_dir`. Results go to `<project>/intermediate/` (see Where results live).
+`base_data_dir`. With these settings, the policy chains are submitted from the allocation as separate Slurm jobs
+(`docs/setup.md`, step 5, gives their resources and how to keep them in the one job). Results go to
+`<project>/intermediate/` (see Where results live).
 
 **Current Policies.** `run_ngfs_pnas_current_policies.py` uses its own project,
 `<repository parent>/projects/ngfs_pnas_current_policies`, which setup does not configure. Its first run seeds its
@@ -261,7 +263,9 @@ have run on the full rows (`ngfs_pnas_helpers.keep_scenario_rows`). Before any t
 changed production choice, a switched-off prerequisite task, a kept row that differs from the production file, a
 missing or changed licensed GTAP release file, and (inside a Slurm job) a missing Wine container or GEMPACK licence
 file. Its project, `<repository parent>/projects/ngfs_pnas_current_policies`, is separate from the full run's; fill its
-machine settings the same way, and run it inside a cluster allocation as in [setup step 5](docs/setup.md).
+machine settings the same way, and run it inside a cluster allocation as in [setup step 5](docs/setup.md). With the
+settings `setup_stack.sh` writes, its two policy chains are submitted from the allocation as separate Slurm jobs;
+step 5 gives their resources and how to keep them in the one job instead.
 
 **What runs where.** The Python process that starts this file runs every task on the host's Python environment
 (`cluster_setup/environment.lock.txt`): SEALS, the ES services, the shock assembly, extraction and the GDP tables.
