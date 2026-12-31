@@ -66,13 +66,16 @@ def package_root():
 
 
 # Keys with no defensible default. A run that reaches the solve dispatch without these fails, so
-# they are reported as MISSING rather than written blank and forgotten.
+# they are reported as MISSING rather than written blank and forgotten. sc_env_dir and sc_proj_data
+# are not required: blank, the policy chains solve one after another inside the job; set, each chain
+# is submitted as its own Slurm job (gtap_invest_tasks.can_fan_out_chains).
 REQUIRED_FOR_CLUSTER_SOLVE = (
-    'sc_ssh_host', 'sc_scratch', 'sc_slurm_account', 'sc_slurm_partition',
-    'sc_env_dir', 'sc_proj_data', 'sc_base_data_dir',
+    'sc_ssh_host', 'sc_scratch', 'sc_slurm_account', 'sc_slurm_partition', 'sc_base_data_dir',
 )
 # Keys that must be non-blank for any run, cluster or not.
 ALWAYS_REQUIRED = ('preferred_modality', 'modality_rank', 'region_correspondence_label')
+# The launcher's machine settings: only these two are needed; its other keys are optional and may stay blank.
+MACHINE_REQUIRED = ('stack_root', 'base_data_dir')
 
 
 def read_keyed_csv(path):
@@ -162,8 +165,13 @@ def main(argv=None):
             if key not in existing_values:
                 newly_added.append(key)
 
-    # The model's parameters need the cluster keys; the launcher settings file needs every key it has.
-    required = ALWAYS_REQUIRED + REQUIRED_FOR_CLUSTER_SOLVE if args.parameters_name == 'ngfs_pnas_parameters.csv' else tuple(template_keys)
+    # The model's parameters need the cluster keys; the machine settings need MACHINE_REQUIRED; any other file every key.
+    if args.parameters_name == 'ngfs_pnas_parameters.csv':
+        required = ALWAYS_REQUIRED + REQUIRED_FOR_CLUSTER_SOLVE
+    elif args.parameters_name == 'ngfs_pnas_machine_parameters.csv':
+        required = MACHINE_REQUIRED
+    else:
+        required = tuple(template_keys)
     missing = [k for k in required if not merged.get(k)]
 
     print('  template : %s (%d keys)' % (template_path, len(template_keys)))

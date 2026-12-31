@@ -10,7 +10,7 @@ project layout and one set of refusals:
     which hazelbean to import is itself a machine setting;
   - the machine settings (stack_root, base_data_dir), read from <project>/input/ngfs_pnas_machine_parameters.csv,
     seeded from input_template/ with blank values the first time, never from the command line or the environment;
-  - the pinned code: the six shared libraries at the commits and trees ngfs_pnas_lock.csv names, each with no
+  - the pinned code: the five shared libraries at the commits and trees ngfs_pnas_lock.csv names, each with no
     tracked edits, imported from the stack the settings give, and the locked project files at their sha256;
   - the global production configuration (every scenario row global, the reviewed scenario, stress and
     parameter definitions);
@@ -35,10 +35,10 @@ without it for basic map/scenario validation.
 For the stage run files it holds the task selections (service_selection, only_selection, and the
 tree walkers tasks_to_switch_off and tasks_for_only), which a run file sets as p.task_selection and
 run_project applies after the build; the input checks a stage makes before it runs
-(require_service_inputs, require_export_inputs, require_report_inputs); the definitions guard
-run_project applies before the build (guard_run_definitions); and the two single-block trees of the
-stages that do not build the science tree: build_report_tree for the report, and
-build_bio_results_tree with configure_bio_results and require_bio_results_complete for the collector.
+(require_service_inputs, require_export_inputs); the definitions guard
+run_project applies before the build (guard_run_definitions); and the single-block tree of the
+stage that does not build the science tree: build_bio_results_tree with configure_bio_results and
+require_bio_results_complete for the collector.
 """
 import csv
 import hashlib
@@ -47,6 +47,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 LOCK_PATH = os.path.join(PACKAGE_DIR, 'ngfs_pnas_lock.csv')
@@ -59,9 +60,10 @@ PARAMETERS = 'ngfs_pnas_parameters.csv'
 # values are this machine's. Science settings are not here; they stay in the locked definitions.
 MACHINE_PARAMETERS = 'ngfs_pnas_machine_parameters.csv'
 EDITABLE_PARAMETERS = (MACHINE_PARAMETERS,)
+# The bucket the pinned hazelbean (cloud_utils.download_google_cloud_blob) uses for any request without credentials.
+DEFAULT_INPUT_BUCKET = 'gtap_invest_seals_2023_04_21'
 LIBRARY_MODULES = {'hazelbean_dev': 'hazelbean', 'seals_dev': 'seals', 'gtappy_dev': 'gtappy',
-                   'global_invest_dev': 'global_invest', 'gtap_invest_dev': 'gtap_invest',
-                   'gtap_invest_viz': 'gtap_invest_viz'}
+                   'global_invest_dev': 'global_invest', 'gtap_invest_dev': 'gtap_invest'}
 # The project's own modules, locked by sha256: run_ngfs_pnas.py (adapted from ngfs_pnas at SOURCE_COMMIT; its docstring
 # says how) and this module (its second part from ngfs_service_runs.py at SOURCE_COMMIT).
 PROJECT_MODULES = ('run_ngfs_pnas', 'ngfs_pnas_helpers')
@@ -308,8 +310,8 @@ def verify_definition_copies(definitions, package_dir=PACKAGE_DIR):
 def stage_project_definitions(project_dir, lock_path=LOCK_PATH, package_dir=PACKAGE_DIR):
     """Seed the project's input/ with every locked ngfs_pnas definition, or refuse before writing any.
 
-    Some pinned library code reads definitions from <project>/input/ directly (the erosion dependency table,
-    the report's figures and sections lists), not through get_path, so the reviewed copies must be there.
+    Some pinned library code reads definitions from <project>/input/ directly (the erosion dependency table),
+    not through get_path, so the reviewed copies must be there.
     For each locked definition copied from ngfs_pnas (the package's own definitions are not):
       - absent from input/: copied from input_template/;
       - present and byte-equal: reused;
@@ -473,39 +475,45 @@ def paper_data_source(p):
     return source
 
 
-def computed_chain_dirs(p):
-    """{scenario: (just_es dir, just_es_clean dir)} of this project's 20 chains, checked against the library's naming rule.
+def computed_chain_dirs(p, scenarios=None):
+    """{scenario: (just_es dir, just_es_clean dir)} of this project's 20 chains (or those of `scenarios`), named by the
+    library's own rule.
 
-    The directory of a chain is <gtap_runs>/<aggregation>/<scenario>_<pass>. Where the scenarios table has the
-    scenario's row, gtappy's own scenario_identifier must give the same name, so a change in that rule stops the
-    tables instead of pointing them at another chain.
+    Each directory is <gtap_runs>/<aggregation>/<gtappy_utils.scenario_identifier(...)> over the economic rows
+    (p.economic_scenarios_df, or configured_economic_rows for a report-only entry), so the ES-only stress chains keep
+    the bare label gtap_runs gives their first pass. A scenario with no row, more than one row, or no such pass is
+    refused.
     """
     import ngfs_pnas_gdp_tables
     from gtappy import gtappy_utils
-    rows = {}
-    scenarios_df = getattr(p, 'scenarios_df', None)
-    if scenarios_df is not None:
-        for _, row in scenarios_df.iterrows():
-            label = row.get('counterfactual_label')
-            if isinstance(label, str) and label in ngfs_pnas_gdp_tables.SCENARIOS_ALL_10:
-                rows[label] = row
+    frame = getattr(p, 'economic_scenarios_df', None)
+    if frame is None:   # report-only entries do not run configure_es_shocks
+        frame = configured_economic_rows(PACKAGE_DIR, p.project_dir)
+    labels = frame['counterfactual_label'].astype(str).str.strip()
     out = {}
-    for scenario in ngfs_pnas_gdp_tables.SCENARIOS_ALL_10:
+    for scenario in scenarios or ngfs_pnas_gdp_tables.SCENARIOS_ALL_10:
+        matches = frame[labels == scenario]
+        if len(matches) != 1:
+            raise SystemExit('REFUSING: %d economic scenario rows for %s, expected exactly 1; the GDP tables cannot '
+                             'name its chains' % (len(matches), scenario))
+        shock_config = matches['shock_config'].iloc[0]
         names = []
         for solve_pass in ('just_es', 'just_es_clean'):
-            name = scenario + '_' + solve_pass
-            if scenario in rows:
-                identifier = gtappy_utils.scenario_identifier(scenario, rows[scenario]['shock_config'], solve_pass)
-                if identifier != name:
-                    raise SystemExit('REFUSING: the library names the %s %s chain %r, not %r; the GDP tables would read '
-                                     'another directory' % (scenario, solve_pass, identifier, name))
-            names.append(os.path.join(p.gtap_runs_dir, p.aggregation_label, name))
+            identifier = gtappy_utils.scenario_identifier(scenario, shock_config, solve_pass)
+            if identifier is None:
+                raise SystemExit('REFUSING: %s runs no %s pass (shock_config %r); the GDP tables need both ES chains'
+                                 % (scenario, solve_pass, shock_config))
+            names.append(os.path.join(p.gtap_runs_dir, p.aggregation_label, identifier))
         out[scenario] = tuple(names)
     return out
 
 
-def configure_computed_sources(p):
-    """Point the GDP extraction at this project's own baseline and 20 chains, and nothing outside the project.
+def configure_computed_sources(p, scenarios=None):
+    """Point the GDP extraction at this project's own baseline and 20 chains (or those of `scenarios`), and nothing
+    outside the project.
+
+    Each of the 21 directories, and every entry already under it, must be a regular in-project path resolving
+    inside this project: symbolic links (including nested links) and outside paths are refused before traversal.
 
     The base-year GDP is the baseline's own base-year SUM file where the baseline wrote one; otherwise this
     project's first current_policies just_es year, whose sha256 is recorded when the task runs (it is this run's
@@ -516,7 +524,9 @@ def configure_computed_sources(p):
     root = os.path.realpath(os.path.join(p.gtap_runs_dir, p.aggregation_label))
     if os.path.commonpath([root, project]) != project:
         raise SystemExit('REFUSING: the gtap_runs directory %s is outside this project %s' % (root, project))
-    chains = computed_chain_dirs(p)
+    chains = computed_chain_dirs(p, scenarios)
+    for name in [os.path.join(root, 'baseline_ignore_dependencies')] + [d for pair in chains.values() for d in pair]:
+        refuse_outside_project(name, project)
     p.paper_results_target = COMPUTED_TARGET
     p.paper_results_specification = COMPUTED_TARGET
     p.paper_results_baseline_dir = os.path.join(root, 'baseline_ignore_dependencies')
@@ -531,6 +541,47 @@ def configure_computed_sources(p):
         p.paper_results_baseline_base_gdp_path = reference
         p.paper_results_baseline_base_gdp_sha256 = ngfs_pnas_gdp_tables.sha256_file(reference)
     return p
+
+
+def refuse_outside_project(path, project):
+    """Refuse `path`, any link along it under `project`, or any entry under it that is a symlink or leaves `project`.
+
+    Computed economic outputs must be regular in-project files and directories (never symbolic links, including nested
+    links). `path` and its ancestors under `project` are checked before any traversal so an outside or linked root is
+    never walked. A missing future output directory inside `project` passes.
+    """
+    project_real = os.path.realpath(project)
+    if os.path.islink(path):
+        raise SystemExit('REFUSING: computed output path %s is a symbolic link (resolves to %s); links are not allowed under %s'
+                         % (path, os.path.realpath(path), project_real))
+    path_real = os.path.realpath(path)
+    if os.path.commonpath([path_real, project_real]) != project_real:
+        raise SystemExit('REFUSING: %s resolves to %s, outside this project %s'
+                         % (path, path_real, project_real))
+    # Reject any symlinked ancestor component between project and path before traversal
+    cur = os.path.abspath(path)
+    while True:
+        if os.path.islink(cur):
+            raise SystemExit('REFUSING: computed output ancestor %s is a symbolic link (resolves to %s); links are not allowed under %s'
+                             % (cur, os.path.realpath(cur), project_real))
+        if os.path.realpath(cur) == project_real:
+            break
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    if not os.path.exists(path):
+        return
+    for parent, dirnames, filenames in os.walk(path, followlinks=False):
+        for name in sorted(dirnames) + sorted(filenames):
+            entry = os.path.join(parent, name)
+            if os.path.islink(entry):
+                raise SystemExit('REFUSING: computed output entry %s is a symbolic link (resolves to %s); links are not allowed under %s'
+                                 % (entry, os.path.realpath(entry), project_real))
+            entry_real = os.path.realpath(entry)
+            if os.path.commonpath([entry_real, project_real]) != project_real:
+                raise SystemExit('REFUSING: %s resolves to %s, outside this project %s'
+                                 % (entry, entry_real, project_real))
 
 
 def configure_s3_6_sources(p, lcov_path, map_dir):
@@ -628,6 +679,20 @@ def gdp_tables_dir_for(p):
     if not gdp_dir or not os.path.isfile(os.path.join(gdp_dir, 'paper_gdp_tables_manifest.json')):
         raise SystemExit('REFUSING: no paper_gdp_tables output at %s; run the paper_gdp_tables task first' % gdp_dir)
     return gdp_dir
+
+
+def sector_tables_dirs_for(p):
+    """This project's paper_s6_tables and paper_s7_s8_tables directories for 'computed', each refused without its
+    manifest; (None, None) for 'supplied', which has no S6-S8."""
+    if p.paper_data_source == 'supplied':
+        return None, None
+    dirs = []
+    for name in ('paper_s6_tables', 'paper_s7_s8_tables'):
+        directory = task_dir(p, name)
+        if not directory or not os.path.isfile(os.path.join(directory, name + '_manifest.json')):
+            raise SystemExit('REFUSING: no %s output at %s; run the %s task first' % (name, directory, name))
+        dirs.append(directory)
+    return tuple(dirs)
 
 
 def s3_6_data_dir_for(p):
@@ -1053,9 +1118,10 @@ DEFINITION_DEPENDENT_OUTPUTS = ('es_shocks', 'es_shock_export', 'combined_afeall
                                 'annual_afeall_inputs_just_es', 'annual_afeall_inputs_just_es_clean', 'gtap_runs')
 
 
-def _definitions_fingerprint(code_dir, project_dir):
+def _definitions_fingerprint(code_dir, project_dir, erosion_damage_alpha=0.08):
     """SHA-256 of the AUTHORITATIVE full definitions: the scenarios file the project's run_scope
-    selects and the ES stress specifications, each the project input/ copy first."""
+    selects and the ES stress specifications, each the project input/ copy first. A non-reference erosion
+    damage coefficient is recorded too; the reference 0.08 adds nothing, so existing records stay valid."""
     import hashlib
     files = {'scenarios': resolve_scenarios_csv(code_dir, project_dir),
              'es_stress_specs': resolve_es_stress_specs_csv(code_dir, project_dir)}
@@ -1063,6 +1129,9 @@ def _definitions_fingerprint(code_dir, project_dir):
     for name, path in files.items():
         with open(path, 'rb') as handle:
             fingerprint[name] = dict(path=path, sha256=hashlib.sha256(handle.read()).hexdigest())
+    if float(erosion_damage_alpha) != 0.08:
+        value = repr(float(erosion_damage_alpha))
+        fingerprint['erosion_damage_alpha'] = dict(value=value, sha256=hashlib.sha256(value.encode()).hexdigest())
     return fingerprint
 
 
@@ -1096,7 +1165,8 @@ def _check_caller_scenarios(code_dir, project_dir, scenario_definitions_filename
         raise SystemExit('REFUSING: %s holds %d row(s) that are not rows of %s' % (scenario_definitions_filename, len(stray), authoritative))
 
 
-def guard_run_definitions(code_dir, project_dir, scenario_definitions_filename=None, source_path=None):
+def guard_run_definitions(code_dir, project_dir, scenario_definitions_filename=None, source_path=None,
+                          erosion_damage_alpha=0.08):
     """Refuse to reuse ES outputs or solutions computed from other definitions. Returns the record.
 
     The library reuses an existing level afeall CSV, and gtappy an existing solution, whatever
@@ -1114,11 +1184,13 @@ def guard_run_definitions(code_dir, project_dir, scenario_definitions_filename=N
     import json
     import tempfile
     _check_caller_scenarios(code_dir, project_dir, scenario_definitions_filename, source_path)
-    current = _definitions_fingerprint(code_dir, project_dir)
+    current = _definitions_fingerprint(code_dir, project_dir, erosion_damage_alpha)
     record_path = os.path.join(project_dir, 'intermediate', DEFINITIONS_RECORD)
 
     def compare(recorded):
-        changed = [name for name in current if recorded.get('definitions', {}).get(name, {}).get('sha256') != current[name]['sha256']]
+        names = sorted(set(current) | set(recorded.get('definitions', {})))
+        changed = [name for name in names if recorded.get('definitions', {}).get(name, {}).get('sha256')
+                   != current.get(name, {}).get('sha256')]
         if changed:
             raise SystemExit('REFUSING: the %s changed since this project computed its ES outputs and solutions '
                              '(recorded in %s). They would be reused under the new definitions. Use a new project.'
@@ -1148,6 +1220,416 @@ def guard_run_definitions(code_dir, project_dir, scenario_definitions_filename=N
     finally:
         os.unlink(temporary)
     return record
+
+
+# ---------------------------------------------------------------------------
+#  A variant that keeps some of the production rows (run_ngfs_pnas_current_policies.py)
+# ---------------------------------------------------------------------------
+
+# The 2023 initial solve, the baseline, Current Policies, and noclimate (the land maps of its clean arm).
+CURRENT_POLICIES_ROWS = ('baseline_ignore_dependencies_initial', 'baseline_ignore_dependencies', 'current_policies', 'noclimate')
+# Tasks that need all ten scenarios: the paper's.
+ALL_SCENARIO_TASKS = ('paper_gdp_tables', 'paper_si_data', 'paper_s3_6_data', 'paper_figures', 'paper_tables',
+                      'paper_s6_tables', 'paper_s7_s8_tables')
+RELEASE_PREFIX = 'gtappy/cge_releases/gtapv7-aez-rd/'
+
+
+def keep_scenario_rows(p):
+    """Keep only p.scenario_rows_kept in the tables the tasks read, after refusing anything that is not production.
+
+    Called by run_project just before execute when a variant sets p.scenario_rows_kept, so every production check
+    and all configuration have already run on the full rows. Refuses, before any task runs: a changed production
+    choice, a switched-off prerequisite task, a kept row whose values differ from the production scenarios file, and
+    missing licensed inputs (require_solver_inputs). The ES stress specifications stay configured: their shocks are
+    exported, but their chains are not solved. Records what was kept in p.scenario_rows_record.
+    """
+    labels = tuple(p.scenario_rows_kept)
+    choices = dict(base_year_lcov_source='release_database', paper_data_source='computed', erosion_damage_alpha=0.08,
+                   clean_es_scenario='noclimate')
+    changed = {k: getattr(p, k, None) for k, v in choices.items() if getattr(p, k, None) != v}
+    if changed or 'noclimate' not in labels or 'baseline_ignore_dependencies' not in labels:
+        raise SystemExit('REFUSING: production choices changed %s, or the kept rows %s lack the baseline or noclimate'
+                         % (changed, list(labels)))
+    running = require_tasks_running(p, ALL_SCENARIO_TASKS)
+    with open(p.scenario_definitions_path, encoding='utf-8-sig', newline='') as handle:
+        file_rows = {row['scenario_label']: row for row in csv.DictReader(handle)}
+    if os.path.basename(p.scenario_definitions_path) != PRODUCTION_SCENARIOS or list(p.scenarios_df['scenario_label']) != list(file_rows):
+        raise SystemExit('REFUSING: the scenarios in memory are not the production file %s' % p.scenario_definitions_path)
+    kept = p.scenarios_df[p.scenarios_df['scenario_label'].isin(labels)]
+    economic = p.economic_scenarios_df[p.economic_scenarios_df['scenario_label'].isin(labels)]
+    if tuple(kept['scenario_label']) != labels or tuple(economic['scenario_label']) != labels:
+        raise SystemExit('REFUSING: kept rows %s and economic rows %s, expected %s, in the production order'
+                         % (list(kept['scenario_label']), list(economic['scenario_label']), list(labels)))
+    for _, row in kept.iterrows():
+        for column, text in file_rows[row['scenario_label']].items():
+            if not _same_value(row.get(column), text):
+                raise SystemExit('REFUSING: %s %s is %r in memory, %r in the file' % (row['scenario_label'], column, row.get(column), text))
+    p.scenario_rows_record = dict(
+        kept_rows=list(labels), running_tasks=running,
+        dropped_rows=[s for s in p.scenarios_df['scenario_label'] if s not in labels],
+        dropped_economic_rows=[s for s in p.economic_scenarios_df['scenario_label'] if s not in labels],
+        stress_shocks_exported_not_solved=[spec['label'] for spec in p.es_provision_specs],
+        inputs_checked=require_solver_inputs(p.base_data_dir))
+    p.scenarios_df, p.economic_scenarios_df = kept.copy(), economic.copy()
+    p.es_shock_scenarios = [s for s in p.es_shock_scenarios if s in labels]
+    p.es_shock_required_scenarios = [s for s in p.es_shock_required_scenarios
+                                     if s in labels or s in p.scenario_rows_record['stress_shocks_exported_not_solved']]
+    return p.scenario_rows_record
+
+
+def _same_value(value, text):
+    if value is None or (isinstance(value, float) and value != value):
+        value = ''
+    value = ' '.join(str(v) for v in value) if isinstance(value, (list, tuple)) else str(value)
+    if value.strip() == text.strip():
+        return True
+    try:
+        return float(value) == float(text)
+    except ValueError:
+        return False
+
+
+def require_tasks_running(p, skipped):
+    """Refuse unless exactly the tree minus `skipped` runs and all five ES services are included. Returns the names.
+
+    A prerequisite switched off (p.tasks_to_skip, p.task_selection, include_es) would leave a later task reading
+    outputs this project never made, so it is refused here rather than found missing later.
+    """
+    absent = [s for s in SEAM_TABLES if s not in set(getattr(p, 'include_es', None) or [])]
+    names, running = [], []
+    def walk(task):
+        names.append(task.name)
+        if getattr(task, 'run', 1):
+            running.append(task.name)
+        for child in getattr(task, 'children', []) or []:
+            walk(child)
+    for child in p.task_tree.children:
+        walk(child)
+    off = [n for n in names if n not in skipped and n not in running]
+    on = [n for n in running if n in skipped]
+    if absent or off or on or len(names) != len(set(names)) or not set(skipped) <= set(names):
+        raise SystemExit('REFUSING: services not included %s; prerequisite task(s) switched off %s; all-scenario task(s) '
+                         'set to run %s' % (absent, off, on))
+    return running
+
+
+INPUT_MANIFEST_PATH = os.path.join(PACKAGE_DIR, 'cluster_setup', 'expected_inputs.csv')
+
+
+def load_input_verifier():
+    """cluster_setup/verify_data_requirements.py, the manifest's validator, loaded as a module."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('verify_data_requirements', os.path.join(PACKAGE_DIR, 'cluster_setup', 'verify_data_requirements.py'))
+    verifier = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verifier)
+    return verifier
+
+
+# ------------------------------------------------------------------------------------ the current base data store
+
+# Where hazelbean develop (588cd22, base_data_processing.URLS['public']) reads the base data store: openly over HTTPS,
+# no credentials. The store's latest release changes over time, so it is only a candidate source: a file is taken from
+# it only when its catalogue lists exactly the sha256 locked in cluster_setup/expected_inputs.csv.
+BASE_DATA_STORE_URL = 'https://data.teemlabs.org'
+
+
+def _store_request(url, stream=False):
+    """GET url from the base data store; raises on a transport error or an HTTP error status."""
+    import requests
+    response = requests.get(url, stream=stream, timeout=(5, 120 if stream else 30))
+    response.raise_for_status()
+    return response
+
+
+def _describe_store_error(error):
+    """An error as its class and HTTP status only: never its text, which can carry a URL query or a header."""
+    status = getattr(getattr(error, 'response', None), 'status_code', None)
+    return type(error).__name__ + (', HTTP %s' % status if isinstance(status, int) else '')
+
+
+def inspect_base_data_store(wanted, url=BASE_DATA_STORE_URL):
+    """For each (relative_path, locked sha256) in wanted, what the store's latest release offers, without downloading data.
+
+    Returns (release_id or None, {relative_path: (status, detail)}). status is 'exact' (detail: dict of the catalogued
+    file's size, version and release) or a refusal: 'unreachable', 'not_catalogued' (the latest release does not list
+    the path; this does not prove the file exists nowhere), 'not_public', 'not_single_file', or 'different_version'
+    (the catalogue lists other bytes; not proof of a scientific difference, but the locked bytes are required).
+    """
+    try:
+        release_id = _store_request(url + '/_release/latest.json').json()['release']
+        datasets = _store_request('%s/_release/%s.json' % (url, release_id)).json()['datasets']
+    except Exception as e:
+        return None, {path: ('unreachable', 'the release list could not be read (%s)' % _describe_store_error(e)) for path, _ in wanted}
+    result = {}
+    for relative_path, expected in wanted:
+        listed = datasets.get(relative_path)
+        if listed is None:
+            result[relative_path] = ('not_catalogued', 'release %s does not list this path' % release_id)
+            continue
+        if listed.get('tier', 'public') != 'public':
+            result[relative_path] = ('not_public', 'listed on the %s tier' % listed.get('tier'))
+            continue
+        try:
+            entry = _store_request('%s/_catalogue/%s/%s.json' % (url, relative_path, listed['release'])).json()
+            files = entry['files']
+        except Exception as e:
+            result[relative_path] = ('unreachable', 'its catalogue entry could not be read (%s)' % _describe_store_error(e))
+            continue
+        if len(files) != 1 or files[0].get('ref_path') != relative_path or relative_path.endswith('.vrt'):
+            result[relative_path] = ('not_single_file', 'catalogued as %d files' % len(files))
+        elif files[0].get('sha256') != expected:
+            result[relative_path] = ('different_version', 'release %s catalogues sha256 %s (version %s of release %s)'
+                                     % (release_id, files[0].get('sha256'), entry.get('version'), entry.get('release')))
+        else:
+            result[relative_path] = ('exact', dict(size=int(files[0]['size']), version=entry.get('version'), release=entry.get('release')))
+    return release_id, result
+
+
+class _StoreTransferMismatch(RuntimeError):
+    """Our own size or sha256 check failed; its message holds only counts and hashes, so it is passed on as it is."""
+
+
+def fetch_from_base_data_store(relative_path, expected, size, destination_dir, url=BASE_DATA_STORE_URL):
+    """Download one catalogued file into destination_dir/relative_path, kept only when its size and sha256 are the locked ones.
+
+    The bytes go to a unique temporary file beside the destination and are moved into place only after both checks, so
+    a failed or concurrent download never leaves a file that looks whole. Returns the path, or raises RuntimeError
+    naming the failure without the underlying error's text.
+    """
+    target = os.path.join(destination_dir, *relative_path.split('/'))
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    handle, partial = tempfile.mkstemp(dir=os.path.dirname(target), prefix=os.path.basename(target) + '.partial-')
+    try:
+        digest, received = hashlib.sha256(), 0
+        with os.fdopen(handle, 'wb') as out:
+            response = _store_request('%s/%s' % (url, relative_path), stream=True)
+            try:
+                for chunk in response.iter_content(chunk_size=8 * 1024 * 1024):
+                    out.write(chunk)
+                    digest.update(chunk)
+                    received += len(chunk)
+            finally:
+                response.close()
+        if received != size or digest.hexdigest() != expected:
+            raise _StoreTransferMismatch('received %d of %d bytes with sha256 %s, not the locked %s'
+                                         % (received, size, digest.hexdigest(), expected))
+        os.replace(partial, target)
+        return target
+    except _StoreTransferMismatch:
+        raise
+    except Exception as e:
+        raise RuntimeError('the transfer failed (%s)' % _describe_store_error(e)) from None
+    finally:
+        try:
+            os.remove(partial)
+        except FileNotFoundError:
+            pass
+
+
+def prepare_base_data_inputs(p):
+    """Before anything reads base_data, check every base_data row of the locked input manifest by exact case and sha256.
+
+    A missing input is taken from the current base data store when its catalogue lists the locked sha256, otherwise
+    through the pinned p.get_path route, and is kept only on a sha256 match. Inputs the store cannot provide exactly
+    are tried first, so a run that cannot be completed stops before any large store download. The licensed GTAP
+    release and the MAgPIE land-use NetCDFs are never requested: they are staged by hand. Changed bytes stop the run
+    and are never overwritten. The manifest lists the inputs identified so far, not necessarily every file a run reads.
+    """
+    lock_row = read_lock()[1].get('expected_inputs.csv')
+    if lock_row is None or lock_row['stack_path'] != 'cluster_setup/expected_inputs.csv':
+        raise SystemExit('REFUSING: ngfs_pnas_lock.csv does not lock cluster_setup/expected_inputs.csv.')
+    verify_definition_copies({'expected_inputs.csv': lock_row})
+    verifier = load_input_verifier()
+    rows = [r for r in verifier.read_expected_manifest(INPUT_MANIFEST_PATH) if r['root'].strip() == 'base_data']
+    unhashed = [r['relative_path'] for r in rows if not r['sha256'].strip()]
+    if not rows or unhashed:
+        raise SystemExit('REFUSING: %s lists no base_data inputs, or some without a sha256: %s' % (INPUT_MANIFEST_PATH, unhashed))
+    listings, changed, manual, missing = {}, [], [], []
+    for row in rows:
+        relative_path, expected = row['relative_path'], row['sha256'].strip()
+        target = os.path.join(p.base_data_dir, *relative_path.split('/'))
+        found = verifier.resolve_exact_case(p.base_data_dir, relative_path, listings)
+        if found or os.path.exists(target):   # a name differing only in case exists only on a case-insensitive disk
+            if not found or verifier.file_hashes(found)[1] != expected:
+                changed.append(relative_path)
+        elif relative_path.startswith(RELEASE_PREFIX) or (relative_path.startswith('iams/cell.land_') and relative_path.endswith('.nc')):
+            manual.append('%s (sha256 %s)' % (relative_path, expected))
+        else:
+            missing.append((relative_path, expected, target))
+    if changed:
+        raise SystemExit('REFUSING: these inputs under %s differ from their sha256 or letter case in %s and were not overwritten: %s'
+                         % (p.base_data_dir, INPUT_MANIFEST_PATH, changed))
+    if manual:
+        raise SystemExit('REFUSING: stage these licensed or provider-delivered inputs under %s by hand (docs/setup.md); they are '
+                         'never downloaded:\n  %s' % (p.base_data_dir, '\n  '.join(manual)))
+    staging_dir = os.path.join(p.base_data_dir, '_incoming_ngfs_pnas')
+    if not missing:
+        return p
+
+    def keep(received, target):
+        if received != target:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            os.replace(received, target)
+
+    # 1. Configured shared roots, read locally for every missing input: no network, and one absent file never stops
+    # another from being cached. A shared copy is read only; other bytes there are reported and left alone.
+    notes, still_missing = {}, []
+    for relative_path, expected, target in missing:
+        copied = copy_from_shared_roots(relative_path, expected, getattr(p, 'shared_data_dirs', None) or [], staging_dir, verifier)
+        if copied[0]:
+            keep(copied[0], target)
+        else:
+            notes[relative_path] = copied[1]
+            still_missing.append((relative_path, expected, target))
+    if not still_missing:
+        return p
+    missing = still_missing
+
+    # 2. What the current store offers, catalogue only.
+    release_id, offers = inspect_base_data_store([(path, expected) for path, expected, _ in missing])
+    print ('Base data store %s, release %s: %s' % (BASE_DATA_STORE_URL, release_id or 'unread', ', '.join(
+        '%d %s' % (n, s) for s, n in sorted(_count([offers[path][0] for path, _, _ in missing]).items()))))
+
+    # 3. The pinned get_path route (legacy bucket) is probed at most until it fails once in this run: one failure
+    # stands for the rest, since each call costs a network check and a bucket request.
+    pinned = {'open': True}
+
+    def try_pinned(relative_path, expected):
+        if not pinned['open']:
+            return None, 'not tried after an earlier failure in this run'
+        try:
+            p.get_path(relative_path, possible_dirs=[p.base_data_dir], download_destination_dir=staging_dir)
+        except NameError:
+            pass
+        received = (verifier.resolve_exact_case(staging_dir, relative_path, {})
+                    or verifier.resolve_exact_case(p.base_data_dir, relative_path, {}))
+        actual = received and verifier.file_hashes(received)[1]
+        if actual == expected:
+            return received, None
+        pinned['open'] = False
+        if received:
+            os.replace(received, received + '.rejected_' + actual[:12])
+            return None, 'gave sha256 %s, set aside unused' % actual
+        return None, 'found nothing'
+
+    failures = []   # (relative_path, expected, target, reason)
+    exact = [m for m in missing if offers[m[0]][0] == 'exact']
+    for relative_path, expected, target in [m for m in missing if offers[m[0]][0] != 'exact']:
+        status, detail = offers[relative_path]
+        received, pinned_note = try_pinned(relative_path, expected)
+        if received:
+            keep(received, target)
+        else:
+            failures.append((relative_path, expected, target, 'store %s (%s); pinned route %s' % (status, detail, pinned_note)))
+    # 4. Store downloads only when everything else is in hand, so a run that cannot complete stops before them.
+    started = 0
+    if not failures:
+        for relative_path, expected, target in exact:
+            started += 1
+            try:
+                keep(fetch_from_base_data_store(relative_path, expected, offers[relative_path][1]['size'], staging_dir), target)
+                continue
+            except RuntimeError as e:
+                store_note = 'listed with the locked sha256, but %s' % e
+            received, pinned_note = try_pinned(relative_path, expected)
+            if received:
+                keep(received, target)
+                continue
+            failures.append((relative_path, expected, target, 'store %s; pinned route %s' % (store_note, pinned_note)))
+            break
+    if failures:
+        raise SystemExit(_summarize_input_failures(p, failures, notes, len(exact) - started, offers))
+    return p
+
+
+def copy_from_shared_roots(relative_path, expected, shared_roots, staging_dir, verifier):
+    """Copy relative_path from the first configured shared root holding it with the locked sha256, into staging_dir.
+
+    Returns (path in staging_dir, None), or (None, note) when no root holds the locked bytes. The shared copy is only read.
+    """
+    seen = []
+    for root in shared_roots:
+        if not os.path.isdir(root):
+            continue
+        found = verifier.resolve_exact_case(root, relative_path, {})
+        if not found:
+            continue
+        actual = verifier.file_hashes(found)[1]
+        if actual != expected:
+            seen.append('sha256 %s' % actual[:12])
+            continue
+        target = os.path.join(staging_dir, *relative_path.split('/'))
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        handle, partial = tempfile.mkstemp(dir=os.path.dirname(target), prefix=os.path.basename(target) + '.partial-')
+        try:
+            with os.fdopen(handle, 'wb') as out, open(found, 'rb') as source:
+                shutil.copyfileobj(source, out, 8 * 1024 * 1024)
+            if verifier.file_hashes(partial)[1] != expected:   # the copy itself is checked, not only the source
+                seen.append('copy did not match')
+                continue
+            os.replace(partial, target)
+            return target, None
+        finally:
+            try:
+                os.remove(partial)
+            except FileNotFoundError:
+                pass
+    return None, ('shared roots hold other bytes (%s)' % ', '.join(seen)) if seen else None
+
+
+def _summarize_input_failures(p, failures, notes, not_started, offers, examples=10):
+    """A refusal message bounded in length: counts by cause, then the first few inputs in full."""
+    lines = []
+    for relative_path, expected, target, reason in failures[:examples]:
+        shared = notes.get(relative_path)
+        lines.append('base_data/%s with sha256 %s: %s%s. Place it at %s.'
+                     % (relative_path, expected, reason, '; ' + shared if shared else '', target))
+    counts = _count([offers[f[0]][0] for f in failures])
+    return ('REFUSING: could not obtain %d input(s) (by current store status: %s). Searched %s and shared data roots %s '
+            'first; nothing was overwritten; %d store download(s) not started. %s:\n  %s'
+            % (len(failures), ', '.join('%d %s' % (n, s) for s, n in sorted(counts.items())), p.base_data_dir,
+               getattr(p, 'shared_data_dirs', None) or 'none', not_started,
+               'First %d' % examples if len(failures) > examples else 'All', '\n  '.join(lines)))
+
+
+def _count(values):
+    counts = {}
+    for value in values:
+        counts[value] = counts.get(value, 0) + 1
+    return counts
+
+
+def require_solver_inputs(base_data_dir):
+    """Refuse unless the licensed GTAP-AEZ release files listed in cluster_setup/expected_inputs.csv are present with
+    their sha256 and, inside a Slurm job, the Wine container and GEMPACK licence file the in-job solve uses exist.
+
+    The container and licence paths are gtappy_utils._run_sc_in_job's; for them only existence is checked (the
+    licence is never opened). Outside a Slurm job the solve backend checks its own. Returns what was checked.
+    """
+    verifier = load_input_verifier()
+    rows = [r for r in verifier.read_expected_manifest(INPUT_MANIFEST_PATH)
+            if r['root'].strip() == 'base_data' and r['relative_path'].startswith(RELEASE_PREFIX)]
+    listings, bad = {}, []
+    for row in rows:
+        path = verifier.resolve_exact_case(base_data_dir, row['relative_path'], listings)
+        if path is None or (row['sha256'].strip() and verifier.file_hashes(path)[1] != row['sha256'].strip()):
+            bad.append(row['relative_path'])
+    if bad or not rows:
+        raise SystemExit('REFUSING: the licensed GTAP-AEZ release under %s is missing or differs from the tested files: %s. '
+                         'Obtain it under your GTAP licence and check it with cluster_setup/verify_data_requirements.py '
+                         '(docs/setup.md, sections 2 and 3).' % (base_data_dir, bad))
+    checked = dict(release_files=[r['relative_path'] for r in rows])
+    if os.environ.get('SLURM_JOB_ID'):
+        from gtappy import gtappy_utils
+        scratch = (gtappy_utils._modality_conn('science_cluster').get('disk_prefix') or '').rstrip('/')
+        found = dict(wine_container=os.environ.get('GTAP_SC_WINE_SIF', '%s/wine.sif' % scratch),
+                     gempack_licence_file=os.path.join(scratch, 'wineprefix', 'drive_c', 'GP', 'licen.gem'))
+        absent = sorted(k for k, v in found.items() if not scratch or not os.path.isfile(v))
+        if absent:
+            raise SystemExit('REFUSING: the in-job GTAP solve needs %s (sc_scratch %r). Fill sc_scratch and provision the '
+                             'Wine prefix with your own GEMPACK licence (docs/setup.md step 1).' % (absent, scratch))
+        checked.update(found)
+    return checked
 
 
 # ---------------------------------------------------------------------------
@@ -1242,30 +1724,6 @@ def require_export_inputs(p):
                if not os.path.isfile(os.path.join(es_dir, service + '_interpolated.csv'))]
     if missing:
         raise SystemExit('REFUSING export: missing seam tables: ' + ', '.join(missing))
-
-
-def build_report_tree(p):
-    """Only gtap_invest's reporting block, after the shared paths it reads; the manuscript is skipped."""
-    from gtap_invest import gtap_invest_initialize_project
-    gtap_invest_initialize_project.publish_shared_paths(p)
-    gtap_invest_initialize_project.add_reporting_tasks(p)
-
-
-# The report run skips the manuscript, which needs the paper text input: the run file sets this.
-REPORT_TASKS_TO_SKIP = ('generate_manuscript',)
-
-
-def extracted_results_present(project_dir):
-    """The QGDP extended-variable files extraction wrote, one per aggregation."""
-    import glob
-    return sorted(glob.glob(os.path.join(project_dir, 'intermediate', 'econ_results', 'extended_vars',
-                                         '*', 'QGDP_extended.csv')))
-
-
-def require_report_inputs(p):
-    if not extracted_results_present(p.project_dir):
-        raise SystemExit('REFUSING report: no extracted results under %s'
-                         % os.path.join(p.project_dir, 'intermediate', 'econ_results', 'extended_vars'))
 
 
 # ---------------------------------------------------------------------------

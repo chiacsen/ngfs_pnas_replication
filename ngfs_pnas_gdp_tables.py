@@ -9,6 +9,7 @@ different outputs or bundled reference CSVs under `paper_figures/data/`.
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -406,6 +407,71 @@ def read_base_gdp_from_sum_har(sum_har_path, open_har=None):
     return _normalize_base_gdp(pd.Series(totals, index=regions))
 
 
+def read_chain_variables_from_sl4_dir(
+    chain_dir,
+    chain_name,
+    variables,
+    *,
+    base_year=BASE_YEAR,
+    end_year=END_YEAR,
+    open_sl4=None,
+):
+    """Read annual SL4 variables across `base_year+1..end_year` and verify solver logs.
+
+    variables: {name: expected set names, or None to skip the set-name check}. Returns ({name: {year: Series}},
+    records), each Series indexed by its element labels (a MultiIndex for more than one dimension; region labels
+    lower-cased), so callers align by label, never by position.
+    """
+    if open_sl4 is None:
+        from gtappy.harpy.sl4 import SL4
+        open_sl4 = lambda path: SL4(str(path), extractList=list(variables))
+    directory = Path(chain_dir)
+    out, records = {name: {} for name in variables}, []
+    for year in range(base_year + 1, end_year + 1):
+        stem = directory / str(year) / f'{chain_name}_Y{year}'
+        sl4_path = stem.with_suffix('.sl4')
+        log_path = stem.with_suffix('.log')
+        if not sl4_path.is_file():
+            raise FileNotFoundError(f'Missing solved SL4 file: {sl4_path}')
+        if not log_path.is_file():
+            raise FileNotFoundError(f'Missing solver log file: {log_path}')
+        if 'The program has completed without error.' not in log_path.read_text(errors='replace'):
+            raise ValueError(f'Solver log lacks clean completion marker: {log_path}')
+        solution = open_sl4(sl4_path)
+        for name, expected_sets in variables.items():
+            out[name][year] = _labelled_values(solution.getVariable(name), name, expected_sets, sl4_path)
+        for kind, path in (('sl4', sl4_path), ('solver_log', log_path)):
+            records.append({'kind': kind, 'chain': chain_name, 'year': year, 'path': str(path),
+                            'size_bytes': path.stat().st_size, 'sha256': sha256_file(path)})
+    return out, records
+
+
+def _labelled_values(header, name, expected_sets, source):
+    """A header's values as a Series indexed by its element labels, after checking its set names when expected."""
+    if header is None:
+        raise ValueError(f'Variable {name} is missing from {source}')
+    if expected_sets is not None:
+        sets = [str(s).strip().upper() for s in (getattr(header, 'setNames', None) or [])]
+        if sets != [s.upper() for s in expected_sets]:
+            raise ValueError(f'{name} in {source} has sets {sets}, expected {list(expected_sets)}')
+    labels = [[str(e).strip() for e in elements] for elements in header.setElements]
+    # Region labels are lower-cased, as everywhere in this module; without set names (qgdp) every dimension is a region.
+    region_dims = range(len(labels)) if expected_sets is None else [i for i, s in enumerate(expected_sets) if s.upper() == 'REG']
+    for i in region_dims:
+        labels[i] = [e.lower() for e in labels[i]]
+    values = np.asarray(header.array, dtype=float)
+    if len(labels) == 1:
+        index = pd.Index(labels[0])
+    else:
+        index = pd.MultiIndex.from_product(labels)
+    if index.has_duplicates:
+        raise ValueError(f'Duplicate labels for {name} in {source}')
+    flat = values.reshape(-1)
+    if len(flat) != len(index) or not np.isfinite(flat).all():
+        raise ValueError(f'Invalid or non-finite {name} values in {source}')
+    return pd.Series(flat, index=index, dtype=float)
+
+
 def read_chain_qgdp_from_sl4_dir(
     chain_dir,
     chain_name,
@@ -418,46 +484,9 @@ def read_chain_qgdp_from_sl4_dir(
     if open_sl4 is None:
         from gtappy.harpy.sl4 import SL4
         open_sl4 = lambda path: SL4(str(path), extractList=['qgdp'])
-    directory = Path(chain_dir)
-    rows, records = {}, []
-    for year in range(base_year + 1, end_year + 1):
-        stem = directory / str(year) / f'{chain_name}_Y{year}'
-        sl4_path = stem.with_suffix('.sl4')
-        log_path = stem.with_suffix('.log')
-        if not sl4_path.is_file():
-            raise FileNotFoundError(f'Missing solved SL4 file: {sl4_path}')
-        if not log_path.is_file():
-            raise FileNotFoundError(f'Missing solver log file: {log_path}')
-        if 'The program has completed without error.' not in log_path.read_text(errors='replace'):
-            raise ValueError(f'Solver log lacks clean completion marker: {log_path}')
-        var = open_sl4(sl4_path).getVariable('qgdp')
-        regions = [str(r).strip().lower() for r in var.setElements[0]]
-        if len(regions) != len(set(regions)):
-            raise ValueError(f'Duplicate regions in {sl4_path}')
-        vals = np.asarray(var.array, dtype=float).reshape(-1)
-        if len(vals) != len(regions) or not np.isfinite(vals).all():
-            raise ValueError(f'Invalid or non-finite qgdp values in {sl4_path}')
-        rows[year] = dict(zip(regions, vals.tolist()))
-        records.append(
-            {
-                'kind': 'sl4',
-                'chain': chain_name,
-                'year': year,
-                'path': str(sl4_path),
-                'size_bytes': sl4_path.stat().st_size,
-                'sha256': sha256_file(sl4_path),
-            }
-        )
-        records.append(
-            {
-                'kind': 'solver_log',
-                'chain': chain_name,
-                'year': year,
-                'path': str(log_path),
-                'size_bytes': log_path.stat().st_size,
-                'sha256': sha256_file(log_path),
-            }
-        )
+    values, records = read_chain_variables_from_sl4_dir(chain_dir, chain_name, {'qgdp': None}, base_year=base_year,
+                                                        end_year=end_year, open_sl4=open_sl4)
+    rows = {year: series.to_dict() for year, series in values['qgdp'].items()}
     return pd.DataFrame.from_dict(rows, orient='index').sort_index(), records
 
 
@@ -472,10 +501,12 @@ def extract_from_gtap_runs(
     end_year=END_YEAR,
     open_har=None,
     open_sl4=None,
+    scenarios=SCENARIOS_ALL_10,
 ):
-    """Read and cross-check `base_gdp`, `baseline_ignore_dependencies`, and all 20 chains."""
-    missing_es = sorted(set(SCENARIOS_ALL_10) - set(just_es_dirs))
-    missing_clean = sorted(set(SCENARIOS_ALL_10) - set(just_es_clean_dirs))
+    """Read and cross-check `base_gdp`, `baseline_ignore_dependencies`, and both ES chains of each of `scenarios`
+    (all 20 chains by default)."""
+    missing_es = sorted(set(scenarios) - set(just_es_dirs))
+    missing_clean = sorted(set(scenarios) - set(just_es_clean_dirs))
     if missing_es:
         raise ValueError(f'Missing just_es run directory for: {missing_es}')
     if missing_clean:
@@ -541,7 +572,7 @@ def extract_from_gtap_runs(
         ('just_es', just_es_dirs, just_es_growth),
         ('just_es_clean', just_es_clean_dirs, just_es_clean_growth),
     ):
-        for s in SCENARIOS_ALL_10:
+        for s in scenarios:
             chain_name = f'{s}_{arm_name}'
             chain_dir = Path(dirs_map[s])
             sum_path = chain_dir / first_year / f'{chain_name}-SUM_Y{base_year}.har'
@@ -576,8 +607,29 @@ def extract_from_gtap_runs(
     return reference_base_gdp, baseline_growth, just_es_growth, just_es_clean_growth, sources
 
 
-def write_gdp_tables_and_manifest(tables, output_dir, *, target, origin, sources):
-    """Write the 7 CSVs and manifest cleanly; reuse only on exact match, otherwise refuse."""
+def _link_new(path, payload):
+    """Write payload to path through a temporary file in the same directory, then os.link, which never overwrites:
+    a run stopped part way leaves either the whole file or no file under its name (the pattern of
+    ngfs_pnas_helpers' definitions record)."""
+    import tempfile
+    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix='.' + path.name + '.')
+    try:
+        with os.fdopen(handle, 'wb') as out:
+            out.write(payload)
+        os.link(temporary, path)
+    finally:
+        os.unlink(temporary)
+
+
+def write_gdp_tables_and_manifest(tables, output_dir, *, target, origin, sources, filenames=TABLE_FILENAMES,
+                                  manifest_name='paper_gdp_tables_manifest.json', extra_bytes=None):
+    """Write the CSVs (the 7 paper tables by default) and manifest cleanly; reuse only on exact match, otherwise refuse.
+
+    extra_bytes: {file name: bytes} of other products (a rendered figure) bound into the same manifest by size and
+    sha256, so that each is reused only when it matches exactly. Every product is written whole before the
+    manifest, which is written last.
+    """
+    extra_bytes = dict(extra_bytes or {})
     out_dir = Path(output_dir)
     resolved_out = out_dir.resolve()
     resolved_bundled = BUNDLED_DATA_DIR.resolve()
@@ -586,7 +638,7 @@ def write_gdp_tables_and_manifest(tables, output_dir, *, target, origin, sources
 
     rendered_csvs = {}
     outputs_meta = {}
-    for fname in TABLE_FILENAMES:
+    for fname in filenames:
         df = tables[fname]
         buf = io.StringIO()
         df.to_csv(buf, index=False)
@@ -598,6 +650,12 @@ def write_gdp_tables_and_manifest(tables, output_dir, *, target, origin, sources
             'sha256': hashlib.sha256(payload).hexdigest(),
         }
 
+    for fname, payload in extra_bytes.items():
+        if fname in rendered_csvs or fname == manifest_name:
+            raise ValueError(f'extra output {fname} collides with a table or the manifest')
+        outputs_meta[fname] = {'size_bytes': len(payload), 'sha256': hashlib.sha256(payload).hexdigest()}
+    products = {**rendered_csvs, **extra_bytes}
+
     manifest = {
         'target': target,
         'origin': origin,
@@ -605,7 +663,7 @@ def write_gdp_tables_and_manifest(tables, output_dir, *, target, origin, sources
         'outputs': outputs_meta,
     }
     manifest_bytes = (json.dumps(manifest, indent=2) + '\n').encode('utf-8')
-    manifest_path = out_dir / 'paper_gdp_tables_manifest.json'
+    manifest_path = out_dir / manifest_name
 
     if manifest_path.exists():
         existing_manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
@@ -614,7 +672,7 @@ def write_gdp_tables_and_manifest(tables, output_dir, *, target, origin, sources
             and all(
                 (out_dir / fname).is_file()
                 and sha256_file(out_dir / fname) == outputs_meta[fname]['sha256']
-                for fname in TABLE_FILENAMES
+                for fname in products
             )
         )
         if all_match:
@@ -623,18 +681,19 @@ def write_gdp_tables_and_manifest(tables, output_dir, *, target, origin, sources
             f'Refusing to overwrite existing outputs in {out_dir}: target, sources, or outputs differ'
         )
 
-    existing_partial = [fname for fname in TABLE_FILENAMES if (out_dir / fname).exists()]
+    existing_partial = [fname for fname in products if (out_dir / fname).exists()]
+    if out_dir.is_dir():                       # a temporary of _link_new left by a run stopped part way
+        existing_partial += sorted(n for n in os.listdir(out_dir)
+                                   for fname in list(products) + [manifest_name] if n.startswith('.' + fname + '.'))
     if existing_partial:
         raise ValueError(
             f'Refusing to write into {out_dir}: partial output file(s) exist without manifest: {existing_partial}'
         )
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    for fname, payload in rendered_csvs.items():
-        with (out_dir / fname).open('xb') as handle:
-            handle.write(payload)
-    with manifest_path.open('xb') as handle:
-        handle.write(manifest_bytes)
+    for fname, payload in products.items():
+        _link_new(out_dir / fname, payload)
+    _link_new(manifest_path, manifest_bytes)
     return manifest
 
 
@@ -697,4 +756,69 @@ def paper_gdp_tables(p):
         origin='gtap_sl4_runs',
         sources=sources,
     )
+    return p
+
+
+# ------------------------------------------------------------------------------------------------- Current Policies only
+# run_ngfs_pnas_current_policies.py solves the baseline and both Current Policies ES chains only. These three tables
+# are its result, from the same readers and level arithmetic as the paper's tables; they are not the paper's tables.
+
+CURRENT_POLICIES = 'current_policies'
+CURRENT_POLICIES_TARGET = 'current_policies_only'
+CURRENT_POLICIES_FILENAMES = ('current_policies_gdp_trajectory.csv', 'current_policies_gdp_groups.csv',
+                              'current_policies_gdp_discounted.csv')
+CURRENT_POLICIES_FIGURE = 'current_policies_gdp_trajectory.png'
+
+
+def current_policies_tables(base_gdp, baseline_growth, just_es_growth, just_es_clean_growth, region_groups):
+    """World trajectory of both arms against the baseline, the region and income groups, and the discounted sums."""
+    baseline = reconstruct_levels(baseline_growth, base_gdp)
+    e, k = reconstruct_levels(just_es_growth, base_gdp), reconstruct_levels(just_es_clean_growth, base_gdp)
+    ep, kp = level_gap(e, baseline), level_gap(k, baseline)
+    dp = 100 * (e - k).sum(axis=1) / baseline.sum(axis=1)
+    if not np.allclose(ep, kp + dp, atol=1e-10, rtol=0):
+        raise ValueError('Decomposition identity failed for current_policies')
+    trajectory = pd.DataFrame(dict(scenario=CURRENT_POLICIES, year=[int(y) for y in baseline.index],
+                                   just_es_pct=ep.values, just_es_clean_pct=kp.values, difference_pp=dp.values,
+                                   difference_gdp_level=(e - k).sum(axis=1).values))
+    rows = [dict(scenario=CURRENT_POLICIES, arm=arm, partition=partition, group=group, year=int(y), gdp_gap_pct=float(v))
+            for partition in ('GEOGRAPHIC_REGIONS', 'INCOME_GROUPS')
+            for group, regions in region_groups[partition].items()
+            for arm, levels in (('just_es', e), ('just_es_clean', k))
+            for y, v in level_gap(levels, baseline, regions).items()]
+    # Discounted to the base year with signs kept, in GDPE units (million model USD); no currency conversion.
+    discounted = pd.DataFrame([dict(scenario=CURRENT_POLICIES, rate=r, units='million model USD, discounted to 2023',
+                                    just_es_minus_baseline=discounted_difference(e, baseline, rate=r),
+                                    just_es_clean_minus_baseline=discounted_difference(k, baseline, rate=r),
+                                    just_es_minus_just_es_clean=discounted_difference(e, k, rate=r))
+                               for r in DISCOUNT_RATES])
+    return dict(zip(CURRENT_POLICIES_FILENAMES, (trajectory, pd.DataFrame(rows), discounted)))
+
+
+def current_policies_gdp(p):
+    """ProjectFlow task body: the three Current Policies tables and their figure, from the sources
+    configure_computed_sources set. The figure is rendered before anything is written and bound into the manifest."""
+    p.current_policies_gdp_dir = p.cur_dir
+    if not p.run_this:
+        return p
+    groups_path = Path(p.paper_results_region_groups_path)
+    base_gdp, baseline_growth, just_es_growth, just_es_clean_growth, sources = extract_from_gtap_runs(
+        baseline_dir=p.paper_results_baseline_dir,
+        just_es_dirs=p.paper_results_just_es_dirs,
+        just_es_clean_dirs=p.paper_results_just_es_clean_dirs,
+        baseline_base_gdp_path=getattr(p, 'paper_results_baseline_base_gdp_path', None),
+        baseline_base_gdp_sha256=getattr(p, 'paper_results_baseline_base_gdp_sha256', None),
+        scenarios=(CURRENT_POLICIES,),
+    )
+    sources.append({'kind': 'region_groups_json', 'path': str(groups_path), 'size_bytes': groups_path.stat().st_size,
+                    'sha256': sha256_file(groups_path)})
+    tables = current_policies_tables(base_gdp, baseline_growth, just_es_growth[CURRENT_POLICIES],
+                                     just_es_clean_growth[CURRENT_POLICIES],
+                                     load_region_groups(groups_path, list(base_gdp.index)))
+    import ngfs_pnas_figures
+    figure = ngfs_pnas_figures.render_current_policies_gdp_png(tables[CURRENT_POLICIES_FILENAMES[0]])
+    p.current_policies_gdp_manifest = write_gdp_tables_and_manifest(
+        tables, p.cur_dir, target=CURRENT_POLICIES_TARGET, origin='gtap_sl4_runs', sources=sources,
+        filenames=CURRENT_POLICIES_FILENAMES, manifest_name='current_policies_gdp_manifest.json',
+        extra_bytes={CURRENT_POLICIES_FIGURE: figure})
     return p

@@ -11,7 +11,26 @@ The figures come from two documents, the files dated 4 November 2026:
 - `manuscript_20261104q.docx` (sha256 a6b9cd9b…), which has 5 main figures;
 - `si_20261104q.docx` (sha256 85ddae64…), which has 11 SI figures and 4 text tables.
 
-Nobody has confirmed that these are byte-identical to the 18 November version held by PNAS.
+The paper as submitted on 18 November 2026 numbers the SI items differently. Its eleven embedded SI images match
+the 4 November images in decoded pixel data (RGB; for S6 the transparency is carried as the PDF's soft mask and
+matches too). That is equivalence of the embedded images, not of the figures this repository redraws. Its SI text
+changes numbering, citations and editorial references and adds one paragraph on the pollination method; the numeric
+results it states are unchanged. The 29
+numbers that the main text states for Figures 2 to 4 agree with the submitted main text at their stated precision.
+That is a check of stated values, not of whole-figure equivalence for the main figures.
+
+This repository keeps the 4 November item IDs (for example `si_figure_s3_6`) as stable file and function names. The
+submitted labels are:
+
+| Item ID (4 November label) | Submitted label |
+|---|---|
+| `si_figure_s3_1` to `si_figure_s3_6` (S.3.1 to S.3.6) | Figures S1 to S6 |
+| `si_figure_s4_1` to `si_figure_s4_5` (S.4.1 to S.4.5) | Figures S7 to S11 |
+| `si_table_1_1`, `si_table_1_2`, `si_table_2_1`, `si_table_5_1` (Tables 1.1, 1.2, 2.1, 5.1) | Tables S1, S2, S3, S4 |
+
+The submitted SI describes the same `unstressed_clean_arm` specification as these tables: its reference component
+uses terrestrial inputs without climate and without terrestrial stress, while fisheries carries the stress in both
+configurations. Submitted Figure S6 also lacks Panel A.
 
 The supplied tables hold the `unstressed_clean_arm` specification:
 
@@ -77,6 +96,6 @@ They are not outputs of `run_ngfs_pnas.py`, which computes `retained_stress_clea
 ## Not reproduced
 
 - **Figures 1 and 5.** These are copied images. Their exact sources and the licence of the Earth photograph are unverified.
-- **S.3.6 panel A.** It is absent from the manuscript image. A candidate table exists, but its vintage is unverified.
-- **SI Tables 1.1, 1.2, 2.1 and 5.1.** These are text tables in the SI document, not figures.
+- **S.3.6 panel A (submitted Figure S6).** It is absent from the manuscript image, in both the 4 November and the submitted SI. A candidate table exists, but its vintage is unverified.
+- **SI Tables 1.1, 1.2, 2.1 and 5.1 (submitted Tables S1 to S4).** These are text tables in the SI document, not figures.
 - **The upstream tables themselves.** They come from the October and November model runs. The tables are bundled, but the runs that produced them are not reproduced here.

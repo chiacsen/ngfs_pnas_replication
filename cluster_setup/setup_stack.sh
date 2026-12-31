@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stage the SIX pinned shared libraries, micromamba environment, compiled Cython extensions,
+# Stage the FIVE pinned shared libraries, micromamba environment, compiled Cython extensions,
 # and project configuration for ngfs_pnas_replication without an old ngfs_pnas checkout.
 #
 # Derived from ngfs_pnas cluster_setup/setup_msi.sh at commit
@@ -15,7 +15,7 @@
 # fills, so running them needs no environment variable.
 #
 # Settings (all from the environment, printed before acting):
-#   NGFS_STACK_ROOT (or V)  staged six-library tree                       [$SCRATCH/code_tree]
+#   NGFS_STACK_ROOT (or V)  staged five-library tree                      [$SCRATCH/code_tree]
 #   SCRATCH                 scratch root holding wineprefix/ and wine.sif [/scratch.global/$USER]
 #   PROJECT                 not a setting: the project directory is the one the launcher uses
 #                           (ngfs_pnas_helpers.project_dir_for); a PROJECT that differs is refused
@@ -68,16 +68,16 @@ PROJECT=$DERIVED_PROJECT
 
 [ -f "$LOCK" ] || die "missing $LOCK beside setup_stack.sh"
 
-# Validate REPOSITORIES.lock: exactly the six pinned shared libraries, each with a full 40-char commit.
-"$HELPER_PYTHON" - "$LOCK" <<'LOCKCHECK' || die "$LOCK is malformed (above). Nothing was changed."
-import re, sys
+# Validate REPOSITORIES.lock: exactly the five pinned shared libraries, each with a full 40-char commit, and each
+# row naming the same repository, branch and commit as ngfs_pnas_lock.csv, which the run itself checks at startup.
+"$HELPER_PYTHON" - "$LOCK" "$PACKAGE_ROOT/ngfs_pnas_lock.csv" <<'LOCKCHECK' || die "$LOCK is malformed or disagrees with ngfs_pnas_lock.csv (above). Nothing was changed."
+import csv, re, sys
 expected = {
     'hazelbean_dev',
     'seals_dev',
     'gtappy_dev',
     'global_invest_dev',
     'gtap_invest_dev',
-    'gtap_invest_viz',
 }
 seen = []
 problems = []
@@ -100,12 +100,31 @@ if len(seen) != len(set(seen)):
     problems.append('duplicate repository rows in REPOSITORIES.lock')
 if set(seen) != expected:
     problems.append('expected repositories %s, got %s' % (sorted(expected), sorted(seen)))
+rows = {}
+for line in open(sys.argv[1], encoding='utf-8'):
+    fields = line.split()
+    if len(fields) == 5 and not fields[0].startswith('#'):
+        rows[fields[0]] = fields
+with open(sys.argv[2], encoding='utf-8', newline='') as handle:
+    locked = [row for row in csv.DictReader(handle) if row['kind'] == 'repository']
+locked_names = [row['name'] for row in locked]
+if len(locked_names) != len(set(locked_names)) or set(locked_names) != expected:
+    problems.append('ngfs_pnas_lock.csv must have one repository row for each of %s, got %s'
+                    % (sorted(expected), sorted(locked_names)))
+for row in locked:
+    mine = rows.get(row['name'])
+    if mine is None:
+        continue
+    for label, here, there in (('repository', mine[1], row['source']), ('branch', mine[2], row['branch']),
+                               ('commit', mine[3], row['commit'])):
+        if here != there:
+            problems.append('%s: %s is %s here but %s in ngfs_pnas_lock.csv' % (row['name'], label, here, there))
 if problems:
     sys.exit('; '.join(problems))
 LOCKCHECK
 
 if [ "$CHECK_LOCK_ONLY" = 1 ]; then
-  echo "OK: $LOCK pins the six shared libraries with 40-character commits"
+  echo "OK: $LOCK pins the five shared libraries with 40-character commits, matching ngfs_pnas_lock.csv"
   exit 0
 fi
 
@@ -124,7 +143,6 @@ devstack_path() {
     gtappy_dev)        echo gtappy/gtappy_dev ;;
     global_invest_dev) echo global_invest/global_invest_dev ;;
     gtap_invest_dev)   echo gtap_invest/gtap_invest_dev ;;
-    gtap_invest_viz)   echo gtap_invest/gtap_invest_viz ;;
     *) die "no stack path for lock entry '$1'" ;;
   esac
 }
@@ -168,6 +186,15 @@ if [ "$SKIP_RUNTIME_CHECKS" != 1 ]; then
   EXE="$BASE_DATA/gtappy/cge_releases/gtapv7-aez-rd/mod/gtapv7-aez-rd.exe"
   [ -r "$EXE" ] && [ -s "$EXE" ] || die "missing or empty GEMPACK executable: $EXE"
   [ -r "$WINE_IMAGE" ] && [ -s "$WINE_IMAGE" ] || die "missing Wine container: $WINE_IMAGE (set GTAP_SC_WINE_SIF)"
+  # Only the tested image: the same SHA-256 that provision_wine_prefix.py builds the prefix with.
+  "$HELPER_PYTHON" - "$TOOLS" "$WINE_IMAGE" <<'SIFCHECK' || die "$WINE_IMAGE is not the tested Wine container (above). Nothing was changed."
+import sys
+sys.path.insert(0, sys.argv[1])
+from provision_wine_prefix import SIF_SHA256, sha256_of
+found = sha256_of(sys.argv[2])
+if found != SIF_SHA256:
+    sys.exit('SHA-256 is %s, expected %s' % (found, SIF_SHA256))
+SIFCHECK
   LICENCE="$SCRATCH/wineprefix/drive_c/GP/licen.gem"
   [ -r "$LICENCE" ] && [ -s "$LICENCE" ] || die "missing GEMPACK licence in Wine prefix: $LICENCE"
 fi
@@ -199,7 +226,7 @@ LAUNCHER_SETTINGS=(--parameters-name ngfs_pnas_machine_parameters.csv --set stac
 "$HELPER_PYTHON" "$TOOLS/setup_config.py" --project "$PROJECT" --conflicts-only "${LAUNCHER_SETTINGS[@]}" \
   || die "PROJECT $PROJECT already holds a different stack_root or base_data_dir. Pass matching settings."
 
-step "1/5  the six pinned shared libraries"
+step "1/5  the five pinned shared libraries"
 # Pre-flight all pre-existing repositories BEFORE cloning or touching the network.
 # Never switch HEAD in place on a pre-existing repository: it may be a live shared checkout
 # used by another model. Only freshly created deployments owned by this invocation run checkout.
@@ -275,11 +302,75 @@ eval "$("$MM" shell hook -s bash)"
 micromamba activate "$ENV_NAME"
 [ "$(cd "$CONDA_PREFIX" && pwd -P)" = "$(cd "$ENV_DIR" && pwd -P)" ] \
   || die "activated environment is $CONDA_PREFIX, expected $ENV_DIR"
+# The environment must hold exactly the locked packages (name, version, build), whether it was just created or
+# already existed under ENV_NAME. Reads ENV_DIR/conda-meta/*.json only, with the bootstrap Python in isolated mode,
+# before any build or settings write. Conda metadata does not prove binary integrity or the absence of pip installs.
+"$BOOTSTRAP_PYTHON" -I -S - "$TOOLS/environment.lock.txt" "$ENV_DIR/conda-meta" <<'ENVCHECK' \
+  || die "environment $ENV_DIR does not match environment.lock.txt (above). Remove it or choose another ENV_NAME; nothing was built."
+import json, os, sys
+lock_path, meta_dir = sys.argv[1], sys.argv[2]
+
+def explicit_identity(line):
+    # name=version=build, or an explicit package URL .../name-version-build.conda|.tar.bz2[#hash]
+    if '://' in line or line.startswith('file:'):
+        stem = line.split('#', 1)[0].rstrip('/').rsplit('/', 1)[-1]
+        for ext in ('.conda', '.tar.bz2'):
+            if stem.endswith(ext):
+                parts = stem[:-len(ext)].rsplit('-', 2)
+                return tuple(parts) if len(parts) == 3 and all(parts) else None
+        return None
+    parts = line.split('=')
+    return tuple(parts) if len(parts) == 3 and all(parts) else None
+
+locked, problems = {}, []
+for n, raw in enumerate(open(lock_path, encoding='utf-8'), 1):
+    line = raw.split('  #', 1)[0].strip() if '://' not in raw else raw.strip()
+    if not line or line.startswith('#') or line.startswith('@'):
+        continue
+    ident = explicit_identity(line)
+    if ident is None:
+        problems.append('lock line %d is not name=version=build or an explicit package URL: %r' % (n, raw.strip()))
+    elif ident[0] in locked:
+        problems.append('lock names %s twice' % ident[0])
+    else:
+        locked[ident[0]] = ident
+if not os.path.isdir(meta_dir):
+    sys.exit('no conda-meta directory at %s' % meta_dir)
+installed, malformed = {}, []
+for name in sorted(os.listdir(meta_dir)):
+    if not name.endswith('.json'):
+        continue
+    try:
+        with open(os.path.join(meta_dir, name), encoding='utf-8') as f:
+            record = json.load(f)
+        ident = tuple(str(record[k]) for k in ('name', 'version', 'build'))
+    except (ValueError, KeyError, TypeError, OSError) as error:
+        malformed.append('%s: %s' % (name, error.__class__.__name__))
+        continue
+    if not all(ident) or name != '%s-%s-%s.json' % ident:
+        malformed.append('%s: record says %s' % (name, '='.join(ident)))
+    elif ident[0] in installed:
+        malformed.append('%s: second record for %s' % (name, ident[0]))
+    else:
+        installed[ident[0]] = ident
+missing = sorted(set(locked) - set(installed))
+extra = sorted(set(installed) - set(locked))
+differ = sorted(k for k in set(locked) & set(installed) if locked[k] != installed[k])
+for label, items in (('lock problem', problems), ('malformed or duplicate record', malformed),
+                     ('missing', missing), ('not in the lock', ['='.join(installed[k]) for k in extra]),
+                     ('differs', ['%s: installed %s, locked %s' % (k, '='.join(installed[k][1:]), '='.join(locked[k][1:])) for k in differ])):
+    for item in items:
+        print('  %s: %s' % (label, item), file=sys.stderr)
+if problems or malformed or missing or extra or differ or not locked:
+    sys.exit('environment check REFUSED: %d lock problems, %d malformed, %d missing, %d extra, %d differ'
+             % (len(problems), len(malformed), len(missing), len(extra), len(differ)))
+print('  environment matches environment.lock.txt: %d packages (name, version, build)' % len(locked))
+ENVCHECK
 HELPER_PYTHON=$(command -v python)
 echo "  python: $HELPER_PYTHON ($("$HELPER_PYTHON" -V 2>&1))"
 
 step "3/5  hazelbean and SEALS Cython extensions"
-export PYTHONPATH="$STACK_ROOT/hazelbean/hazelbean_dev:$STACK_ROOT/gtappy/gtappy_dev:$STACK_ROOT/seals/seals_dev:$STACK_ROOT/global_invest/global_invest_dev:$STACK_ROOT/gtap_invest/gtap_invest_dev:$STACK_ROOT/gtap_invest/gtap_invest_viz:$PACKAGE_ROOT"
+export PYTHONPATH="$STACK_ROOT/hazelbean/hazelbean_dev:$STACK_ROOT/gtappy/gtappy_dev:$STACK_ROOT/seals/seals_dev:$STACK_ROOT/global_invest/global_invest_dev:$STACK_ROOT/gtap_invest/gtap_invest_dev:$PACKAGE_ROOT"
 export PROJ_DATA="$CONDA_PREFIX/share/proj"
 export GDAL_NUM_THREADS=1
 for source in "$STACK_ROOT/hazelbean/hazelbean_dev" "$STACK_ROOT/seals/seals_dev"; do
@@ -326,7 +417,7 @@ done < "$LOCK"
 
 step "ready (no job submitted)"
 cat <<EOF
-Six pinned shared libraries and environment are staged at $STACK_ROOT.
+Five pinned shared libraries and environment are staged at $STACK_ROOT.
 Project $PROJECT is configured; its launcher settings are in
   $PROJECT/input/ngfs_pnas_machine_parameters.csv
 

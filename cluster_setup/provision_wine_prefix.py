@@ -72,16 +72,58 @@ def refuse(message):
     return 2
 
 
+GROUP_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+
+
+def kill_group(process):
+    """SIGKILL every process still in the child's group, reap the child, and wait until the group is empty.
+
+    Raises:
+        RuntimeError: if the group still has members after 10 s.
+    """
+    deadline = time.time() + 10
+    while time.time() < deadline:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            process.poll()
+            return
+        except PermissionError:                                 # macOS: only zombies left; keep reaping until gone
+            pass
+        if process.poll() is None:                              # reap the leader, which otherwise stays a zombie;
+            try:                                                # waitpid too, as poll() yields if wait() holds its lock
+                os.waitpid(process.pid, os.WNOHANG)
+            except ChildProcessError:
+                pass
+        time.sleep(0.05)
+    raise RuntimeError('process group %d still has members after SIGKILL' % process.pid)
+
+
 def run_bounded(argv, env, timeout, log_path):
-    """Run argv (no shell) in its own process group; on timeout kill only that group."""
+    """Run argv (no shell) in its own process group, and leave nothing of that group running.
+
+    The group is killed and the child reaped after the child exits (a descendant it left behind included), on
+    timeout, and when this process gets SIGTERM, SIGINT or SIGHUP. In that last case the process then dies by
+    the same signal. A descendant that leaves the group (setsid) is outside its reach.
+    """
     with open(log_path, 'wb') as log:
         process = subprocess.Popen(argv, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+
+        def on_signal(signum, frame):
+            kill_group(process)
+            signal.signal(signum, signal.SIG_DFL)
+            os.kill(os.getpid(), signum)
+
+        previous = {s: signal.signal(s, on_signal) for s in GROUP_SIGNALS}
         try:
-            return process.wait(timeout=timeout), False
-        except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGKILL)
-            process.wait()
-            return None, True
+            try:
+                return process.wait(timeout=timeout), False
+            except subprocess.TimeoutExpired:
+                return None, True
+        finally:
+            kill_group(process)
+            for s, handler in previous.items():
+                signal.signal(s, handler)
 
 
 def home_state(home):

@@ -125,20 +125,12 @@ def build_task_tree(p):
     p.extended_vars_task = p.add_task(gtappy_tasks.extended_vars, parent=p.econ_results_task)
     p.bio_results_task = p.add_task(gtap_invest_tasks.bio_results)
 
-    # Model report: figures from ngfs_pnas_figures.csv and the HTML report. skip_existing=0 where a task guards its
-    # own outputs, so a rerun repairs a missing file.
-    from gtap_invest_viz import gtap_invest_viz_tasks
-    p.report_parent_task = p.add_task(gtap_invest_viz_tasks.gtap_invest_report)
-    p.get_vars_task = p.add_task(gtap_invest_viz_tasks.get_all_extended_vars, parent=p.report_parent_task, creates_dir=False)
-    p.visualize_task = p.add_task(gtap_invest_viz_tasks.visualize_all_variables, parent=p.report_parent_task, skip_existing=0)
-    p.summary_task = p.add_task(gtap_invest_viz_tasks.generate_summary_table, parent=p.report_parent_task)
-    p.report_task = p.add_task(gtap_invest_viz_tasks.generate_automated_report, parent=p.report_parent_task, skip_existing=0)
-    p.manuscript_task = p.add_task(gtap_invest_viz_tasks.generate_manuscript, parent=p.report_parent_task, skip_existing=0)
-
-    # The paper (ngfs_pnas_tasks), from this project's own results: GDP tables, SI data, figures, tables.
+    # The paper (ngfs_pnas_tasks), from this project's own results: GDP tables, SI data, S6-S8, figures, tables.
     p.paper_gdp_tables_task = p.add_task(ngfs_pnas_tasks.paper_gdp_tables)
     p.paper_si_data_task = p.add_task(ngfs_pnas_tasks.paper_si_data)
     p.paper_s3_6_data_task = p.add_task(ngfs_pnas_tasks.paper_s3_6_data)
+    p.paper_s6_tables_task = p.add_task(ngfs_pnas_tasks.paper_s6_tables)
+    p.paper_s7_s8_tables_task = p.add_task(ngfs_pnas_tasks.paper_s7_s8_tables)
     p.paper_figures_task = p.add_task(ngfs_pnas_tasks.paper_figures)
     p.paper_tables_task = p.add_task(ngfs_pnas_tasks.paper_tables)
 
@@ -177,7 +169,14 @@ def configure_es_shocks(p):
         'timber_provision': 'shock_pct_v3',
     }
     p.erosion_method = 'damage_area'
-    p.es_shock_accounting_by_service = {'erosion': 'damage_area_8pct_v1',
+    # The erosion damage coefficient: the reference 0.08 unless a variant's caller sets p.erosion_damage_alpha before
+    # run_project. Its accounting label comes from the library, so the export refuses tables made with another one.
+    from global_invest.erosion.erosion_damage_pipeline import DEFAULT_ALPHA, damage_accounting
+    alpha = float(getattr(p, 'erosion_damage_alpha', DEFAULT_ALPHA))
+    if not 0 <= alpha <= 1:
+        raise ValueError('erosion_damage_alpha must be a fraction in [0, 1], got %r' % alpha)
+    p.erosion_damage_alpha = alpha
+    p.es_shock_accounting_by_service = {'erosion': damage_accounting(alpha),
                                         'pollination': 'retained_value_v1',
                                         'timber_provision': 'aboveground_carbon_summed_v1'}
     p.pollination_value_accounting = 'retained_value_v1'
@@ -283,7 +282,8 @@ def configure_es_shocks(p):
 def run_project(p):
     """Run the pipeline on the ProjectFlow the caller configured (create_project, or a variant). Returns p.
 
-    Reads p.scenario_definitions_filename and p.build_task_tree, and optionally p.tasks_to_skip and p.task_selection.
+    Reads p.scenario_definitions_filename and p.build_task_tree, and optionally p.tasks_to_skip, p.task_selection and
+    p.scenario_rows_kept (a variant that runs some of the production rows: ngfs_pnas_helpers.keep_scenario_rows).
     """
     p.run_in_parallel = 1   # before the tree is built: the SEALS zone iterator reads it
 
@@ -298,8 +298,11 @@ def run_project(p):
                 % (supplied, os.path.join(p.user_dir, 'Files/base_data')))
     else:
         p.base_data_dir = os.path.join(p.user_dir, 'Files/base_data')
-    p.data_credentials_path = None
-    p.input_bucket_name = None
+    # As create_project set them from the machine settings; None means hazelbean's default bucket, without credentials.
+    p.data_credentials_path = getattr(p, 'data_credentials_path', None) or None
+    p.input_bucket_name = getattr(p, 'input_bucket_name', None) or None
+    # Check and obtain the manifest's base_data inputs before parameter hydration or any task reads base_data.
+    ngfs_pnas_helpers.prepare_base_data_inputs(p)
     # The SEALS processing tile (degrees), which the 3600 sec calibration was fitted on; before the parameters load.
     p.processing_resolution = 1.0
 
@@ -312,7 +315,8 @@ def run_project(p):
     # Refuse to resume onto ES outputs or solutions computed from other scenario or stress definitions.
     from ngfs_pnas_helpers import guard_run_definitions
     guard_run_definitions(os.path.dirname(os.path.abspath(__file__)), p.project_dir,
-                          getattr(p, 'scenario_definitions_filename', None), getattr(p, 'economic_scenarios_source_path', None))
+                          getattr(p, 'scenario_definitions_filename', None), getattr(p, 'economic_scenarios_source_path', None),
+                          erosion_damage_alpha=p.erosion_damage_alpha)
 
     p.build_task_tree(p)
     apply_task_selection(p)
@@ -324,6 +328,9 @@ def run_project(p):
     # Every scenario uses endogenous labour productivity, so they stay comparable (after set_advanced_options).
     p.force_standard_productivity = 0
     p.get_gtap_runs_dir_from_scenarios = 1
+    # The 2023 land-cover state SEALS starts from: the published GTAP release database, as the paper's runs used.
+    # The economy still starts from the initial 2023 solve; only the base-year land rows for SEALS come from the release.
+    p.base_year_lcov_source = 'release_database'
 
     # Worker pool from the CPUs this process was granted (not the node's cores), set after seals resets it.
     _granted = (len(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity')
@@ -337,6 +344,10 @@ def run_project(p):
                          % (p.num_workers, _granted))
     hb.log('  worker pool: num_workers=%d (granted CPUs=%d, node cores=%s)'
            % (p.num_workers, _granted, os.cpu_count()))
+
+    # A variant keeps some production rows only after every check and all configuration have run on the full rows.
+    if getattr(p, 'scenario_rows_kept', None):
+        ngfs_pnas_helpers.keep_scenario_rows(p)
 
     p.execute()
 
@@ -376,25 +387,47 @@ def configure_production_caller(p):
     return p
 
 
-def create_project():
+def create_project(project_name=ngfs_pnas_helpers.PROJECT_NAME):
     """Construct the production project from this machine's settings, without running tasks.
+
+    A variant passes its own project_name, so its outputs live in a separate project directory.
 
     Refuses, before anything is written beyond the seeded settings file: library code not at the locked pins or
     with tracked edits, a changed locked project file, an input/ definition that differs from its reviewed copy,
     and any configuration but the global production one (ngfs_pnas_helpers).
     """
-    project_dir, settings = ngfs_pnas_helpers.require_pinned_stack(required=('stack_root', 'base_data_dir'))
+    project_dir, settings = ngfs_pnas_helpers.require_pinned_stack(project_name=project_name,
+                                                                   required=('stack_root', 'base_data_dir'))
     code_dir = ngfs_pnas_helpers.PACKAGE_DIR
     ngfs_pnas_helpers.stage_project_definitions(project_dir)
     ngfs_pnas_helpers.require_global_definitions(code_dir, project_dir)
     p = hb.ProjectFlow(project_dir=project_dir, run_mode='check')
     p.base_data_dir = settings['base_data_dir']
+    # Optional machine setting: extract solved years' CSVs under this root instead of beside each solution file.
+    if settings.get('gtap_extraction_cache_dir'):
+        if not os.path.isabs(settings['gtap_extraction_cache_dir']):
+            raise SystemExit('REFUSING: gtap_extraction_cache_dir = %r is not an absolute path'
+                             % settings['gtap_extraction_cache_dir'])
+        p.gtap_extraction_cache_dir = settings['gtap_extraction_cache_dir']
+    # Optional machine settings: the bucket a missing listed input is requested from, and a service-account key file
+    # for it (checked to exist, not opened). Blank bucket: hazelbean's default. A bucket other than the default needs the
+    # key file, because hazelbean requests without credentials from its default bucket only.
+    if settings.get('input_bucket_name'):
+        if any(c.isspace() or c == '/' for c in settings['input_bucket_name']):
+            raise SystemExit('REFUSING: input_bucket_name = %r is not a bucket name' % settings['input_bucket_name'])
+        if not settings.get('data_credentials_path') and settings['input_bucket_name'] != ngfs_pnas_helpers.DEFAULT_INPUT_BUCKET:
+            raise SystemExit('REFUSING: input_bucket_name = %r needs data_credentials_path: without a service-account key '
+                             'file the pinned hazelbean requests from %s instead' % (settings['input_bucket_name'],
+                                                                                     ngfs_pnas_helpers.DEFAULT_INPUT_BUCKET))
+        p.input_bucket_name = settings['input_bucket_name']
+    if settings.get('data_credentials_path'):
+        if not os.path.isabs(settings['data_credentials_path']) or not os.path.isfile(settings['data_credentials_path']):
+            raise SystemExit('REFUSING: data_credentials_path = %r is not an existing absolute file path'
+                             % settings['data_credentials_path'])
+        p.data_credentials_path = settings['data_credentials_path']
     p.ngfs_code_dir = code_dir
     p.parameter_definitions_filename = 'ngfs_pnas_parameters.csv'
     p.output_definitions_filename = 'ngfs_pnas_outputs.csv'
-    p.figure_definitions_filename = 'ngfs_pnas_figures.csv'
-    p.section_definitions_filename = 'ngfs_pnas_sections.csv'
-    p.figure_descriptions_filename = 'ngfs_pnas_figure_descriptions.md'
     # run_scope in the project parameters picks the scenarios file, so a small project stays small in every stage.
     from ngfs_pnas_helpers import configured_scenarios_filename
     p.scenario_definitions_filename = configured_scenarios_filename(code_dir, project_dir)

@@ -70,9 +70,10 @@ SHA256_RE = re.compile(r'^[0-9a-f]{64}$')
 
 # Numbers the manuscript (manuscript_20261104q.docx) states, with the paragraph that states them. Each is
 # (scenarios, low, high, decimals): the plotted 2050 values, rounded to `decimals`, must span low..high.
-FIGURE2_STATED = {  # P42 and P44: 2050 world GDP difference (%)
-    'low_demand': -0.069, 'net_zero': -0.070, 'below_2c': -0.070, 'ndcs': -0.071, 'current_policies': -0.072,
-    'fragmented_world': -0.073, 'delayed_transition': -0.073, 'current_policies-es20': -0.34}
+FIGURE2_STATED = {  # P42 and P44: 2050 world GDP difference (%), as (stated value, decimal places stated)
+    'low_demand': (-0.069, 3), 'net_zero': (-0.070, 3), 'below_2c': (-0.070, 3), 'ndcs': (-0.071, 3),
+    'current_policies': (-0.072, 3), 'fragmented_world': (-0.073, 3), 'delayed_transition': (-0.073, 3),
+    'current_policies-es20': (-0.34, 2)}
 FIGURE2_ADDITIONAL = {'current_policies-es10': 0.13, 'current_policies-es20': 0.27, 'current_policies-es30': 0.45}  # P44, net of 0.07
 GROUP_STATED = {  # P47 and P48 (Figure 3, seven NGFS scenarios) and P50 (Figure 4, ES20)
     ('figure_3', 'Sub-Saharan Africa'): (-0.47, -0.44, 2), ('figure_3', 'South Asia'): (-0.38, -0.37, 2),
@@ -333,8 +334,8 @@ def check_crosscheck(d, figure_dir=FIGURE_DIR):
 def check_stated_values(d, g):
     """Every number the manuscript states for Figures 2-4 must follow from the plotted values."""
     end, results, failures = d[d.year == 2050].set_index('scenario'), [], []
-    for s, stated in FIGURE2_STATED.items():
-        decimals = len(repr(stated).split('.')[1])
+    # The precision is stated explicitly: repr(-0.070) is '-0.07', so deriving it from repr checks a three-place value at two.
+    for s, (stated, decimals) in FIGURE2_STATED.items():
         ok = round(float(end.loc[s, 'just_es_pct']), decimals) == stated
         results.append(dict(figure='figure_2', item=s, plotted=float(end.loc[s, 'just_es_pct']), stated=stated, ok=ok))
     for s, stated in FIGURE2_ADDITIONAL.items():
@@ -733,3 +734,27 @@ def _run_computed_figures(figure_dir, output_dir, regenerated_gdp_dir, s3_6_data
     with open(os.path.join(output_dir, 'manifest.json'), 'w', encoding='utf-8') as handle:
         json.dump(manifest, handle, indent=1, default=str)
     return manifest
+
+
+def render_current_policies_gdp_png(t):
+    """PNG bytes: world GDP of both Current Policies ES arms against the baseline, from the trajectory table.
+
+    Not a paper figure. Nothing is written here: ngfs_pnas_gdp_tables.current_policies_gdp binds these bytes into
+    its manifest with the tables, so an existing PNG is reused only when it matches exactly.
+    """
+    import io
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(6, 3.5))
+    ax.plot(t.year, t.just_es_pct, label='just_es (ES on its own land maps)')
+    ax.plot(t.year, t.just_es_clean_pct, label='just_es_clean (ES on no-climate land maps)')
+    ax.axhline(0, color='0.6', lw=0.8)
+    ax.set_title("Current Policies only (not the paper's figure): world GDP vs baseline (%)", fontsize=9)
+    ax.set_xlabel('year')
+    ax.legend(fontsize=7)
+    fig.tight_layout()
+    buffer = io.BytesIO()
+    fig.savefig(buffer, format='png', dpi=150, metadata={'Software': None})
+    plt.close(fig)
+    return buffer.getvalue()

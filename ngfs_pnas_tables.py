@@ -3,9 +3,11 @@
   - 'supplied': the four authored SI tables under paper_tables/authored/ and the three calculated summary tables,
     from the tables bundled under paper_figures/data/ (or a verified target='unstressed_clean_arm' paper_gdp_tables
     directory), with every input hash and a check against the numbers the 20261104 manuscript states.
-  - 'computed' (this project's results): the three calculated summary tables only, from a verified
-    target='retained_stress_clean_arm' paper_gdp_tables directory. The authored tables transcribe the SI text
-    and are not results of a run; no manuscript-number check is made.
+  - 'computed' (this project's results): the three calculated summary tables, from a verified
+    target='retained_stress_clean_arm' paper_gdp_tables directory, and SI Tables S6-S8 from this project's verified
+    paper_s6_tables and paper_s7_s8_tables directories (saved CSVs only; no model file is read). The authored tables
+    transcribe the SI text and are not results of a run; no manuscript-number check is made. S6-S8 have no supplied
+    version and are not in table_inventory.csv, which describes the supplied tables.
 
 Writes CSV + Markdown tables plus manifest.json into the output directory it is given.
 """
@@ -89,6 +91,31 @@ REQUIRED_TABLE_IDS = {
 
 SHA256_RE = re.compile(r'^[0-9a-f]{64}$')
 
+# The S6-S8 extraction outputs the computed tables read: {manifest: {file: exact columns}}.
+SECTOR_TABLE_SOURCES = {
+    'paper_s6_tables_manifest.json': {
+        'si_s6_sector_gdp_shares_2023.csv': [
+            'sector_label', 'sector_name', 'units', 'factor_payments', 'production_tax', 'intermediate_domestic',
+            'intermediate_imported', 'output_value_vos', 'factor_payments_share_of_world_gdp_pct',
+            'factor_payments_plus_production_tax_share_of_world_gdp_pct'],
+        'si_s6_gdp_accounting_2023.csv': [
+            'region', 'units', 'gdp_expenditure', 'gdp_income', 'factor_payments_cost', 'factor_payments_gdpi',
+            'production_tax', 'indirect_taxes_net_of_factor_taxes', 'indirect_taxes_not_in_sector_rows',
+            'expenditure_minus_income'],
+        'si_s6_cost_components_2023.csv': ['sector_label', 'region', 'cost_item', 'value_usd_million_2023'],
+    },
+    'paper_s7_s8_tables_manifest.json': {
+        'si_s7_sector_output_exports_2050.csv': [
+            'measure', 'variable', 'sector_label', 'sector_name', 'scenario', 'region', 'base_2023_value',
+            'baseline_2050_level', 'scenario_2050_level', 'pct_change_vs_baseline', 'status', 'units', 'note'],
+        'si_s8_expenditure_components_2050.csv': [
+            'component', 'gdpe_item', 'variable', 'identity_sign', 'scenario', 'region', 'base_2023_value',
+            'baseline_2050_level', 'scenario_2050_level', 'pct_change_vs_baseline', 'status', 'units', 'note'],
+    },
+}
+SECTOR_COUNT = 26
+UNDEFINED = 'undefined (zero 2023 base)'
+
 
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
@@ -157,6 +184,108 @@ def verify_regenerated_gdp_dir(regenerated_gdp_dir: Path | str, target: str = 'u
     """Delegate 7-file manifest verification for one target to ngfs_pnas_figures.verify_regenerated_gdp_dir."""
     all7, manifest_sha, manifest = _verify_regenerated_gdp_dir_all7(regenerated_gdp_dir, target)
     return {k: all7[k] for k in TABLE_GDP_FILES}, manifest_sha, manifest
+
+
+def verify_sector_table_dirs(s6_dir, s7_s8_dir, target):
+    """Check both S6-S8 extraction directories against their manifests: the target, exactly the expected files,
+    each file's sha256 and its exact columns. Returns ({'<manifest>:<file>': sha256}, {manifest: sha256}, frames)."""
+    inputs, manifests, frames = {}, {}, {}
+    for directory, manifest_name in ((s6_dir, 'paper_s6_tables_manifest.json'), (s7_s8_dir, 'paper_s7_s8_tables_manifest.json')):
+        if directory is None:
+            raise FileNotFoundError(f'No directory given for {manifest_name}; computed tables need S6-S8 extracted first')
+        directory = Path(directory)
+        manifest_path = directory / manifest_name
+        if not manifest_path.is_file():
+            raise FileNotFoundError(f'Missing {manifest_name} in {directory}')
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        except ValueError as exc:
+            raise ValueError(f'Unreadable {manifest_path}: {exc}') from exc
+        if manifest.get('target') != target:
+            raise ValueError(f'Refusing {manifest_path}: target {manifest.get("target")!r}, expected {target!r}')
+        expected = SECTOR_TABLE_SOURCES[manifest_name]
+        outputs = manifest.get('outputs') or {}
+        if set(outputs) != set(expected):
+            raise ValueError(f'{manifest_path} lists {sorted(outputs)}, expected exactly {sorted(expected)}')
+        for name, columns in expected.items():
+            digest = (outputs[name] or {}).get('sha256') if isinstance(outputs[name], dict) else None
+            if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
+                raise ValueError(f'{name} lacks a valid sha256 in {manifest_path}')
+            path = directory / name
+            if not path.is_file():
+                raise FileNotFoundError(f'Missing {path}')
+            actual = sha256_file(path)
+            if actual != digest:
+                raise ValueError(f'SHA256 mismatch for {path}: expected {digest}, got {actual}')
+            frame = pd.read_csv(path, keep_default_na=False, na_values=[''])
+            if list(frame.columns) != columns:
+                raise ValueError(f'{path} columns {list(frame.columns)} differ from {columns}')
+            inputs[f'{manifest_name}:{name}'] = actual
+            frames[name] = frame
+        manifests[manifest_name] = sha256_file(manifest_path)
+    return inputs, manifests, frames
+
+
+def _display_pct(value):
+    return UNDEFINED if pd.isna(value) else round(float(value), 6)
+
+
+def _world(frame, key):
+    """World rows of an S7/S8 extraction, refused unless every (key value, scenario) row is present exactly once."""
+    world = frame[frame['region'] == 'world']
+    if world.duplicated([key, 'scenario']).any():
+        raise ValueError(f'Duplicate world rows by {key} and scenario')
+    return world.set_index([key, 'scenario'])['pct_change_vs_baseline']
+
+
+def compute_sector_tables(frames):
+    """SI Tables S6-S8 for display, from the verified extraction CSVs (full precision stays in those CSVs)."""
+    shares = frames['si_s6_sector_gdp_shares_2023.csv']
+    if len(shares) != SECTOR_COUNT or shares['sector_label'].duplicated().any():
+        raise ValueError(f'S6 must hold {SECTOR_COUNT} unique sectors, got {len(shares)}')
+    t_s6 = pd.DataFrame({
+        'sector_label': shares['sector_label'],
+        'sector_name': shares['sector_name'],
+        'factor_payments_share_of_world_gdp_pct': shares['factor_payments_share_of_world_gdp_pct'].map(_display_pct),
+        'factor_payments_plus_production_tax_share_of_world_gdp_pct':
+            shares['factor_payments_plus_production_tax_share_of_world_gdp_pct'].map(_display_pct),
+    })
+    world = frames['si_s6_gdp_accounting_2023.csv'].set_index('region').loc['world']
+    other_taxes_pct = 100 * float(world['indirect_taxes_not_in_sector_rows']) / float(world['gdp_expenditure'])
+
+    s7 = frames['si_s7_sector_output_exports_2050.csv']
+    sectors = list(dict.fromkeys(s7['sector_label']))
+    if len(sectors) != SECTOR_COUNT:
+        raise ValueError(f'S7 must hold {SECTOR_COUNT} sectors, got {len(sectors)}')
+    names = s7.drop_duplicates('sector_label').set_index('sector_label')['sector_name']
+    pct = {m: _world(s7[s7['measure'] == m], 'sector_label') for m in ('activity_output', 'exports_fob')}
+    rows_s7 = []
+    for sector in sectors:
+        row = {'sector_label': sector, 'sector_name': names[sector]}
+        for measure, short in (('activity_output', 'output'), ('exports_fob', 'exports')):
+            for scenario, tag in (('current_policies', 'cp'), ('current_policies-es20', 'es20')):
+                if (sector, scenario) not in pct[measure].index:
+                    raise ValueError(f'S7 lacks the world {measure} row for {sector}, {scenario}')
+                row[f'{short}_{tag}_2050_pct'] = _display_pct(pct[measure][(sector, scenario)])
+        rows_s7.append(row)
+    t_s7 = pd.DataFrame(rows_s7)
+
+    s8 = _world(frames['si_s8_expenditure_components_2050.csv'], 'component')
+    components = ('household', 'investment', 'government', 'exports_total', 'imports', 'gdp')
+    rows_s8 = []
+    for scenario in ALL_SCENARIOS:
+        row = {'scenario': scenario}
+        for component in components:
+            if (component, scenario) not in s8.index:
+                raise ValueError(f'S8 lacks the world {component} row for {scenario}')
+            row[f'{component}_2050_pct'] = _display_pct(s8[(component, scenario)])
+        rows_s8.append(row)
+    t_s8 = pd.DataFrame(rows_s8)
+    return {
+        'calc_table_si_s6_sector_shares_2023': t_s6,
+        'calc_table_si_s7_world_sectors_2050': t_s7,
+        'calc_table_si_s8_expenditure_2050': t_s8,
+    }, round(other_taxes_pct, 4)
 
 
 def validate_inventory_dimensions(
@@ -352,6 +481,8 @@ def run(
     output_dir: Path | None = None,
     regenerated_gdp_dir: Path | str | None = None,
     provenance: str = 'supplied',
+    s6_dir: Path | str | None = None,
+    s7_s8_dir: Path | str | None = None,
 ) -> dict:
     if provenance not in PROVENANCE_TARGETS:
         raise ValueError(f'provenance must be one of {sorted(PROVENANCE_TARGETS)}, got {provenance!r}')
@@ -360,6 +491,8 @@ def run(
     if provenance == 'computed' and regenerated_gdp_dir is None:
         raise ValueError("Computed tables need this project's paper_gdp_tables output; the supplied tables hold another "
                          'specification and never stand in for computed results')
+    if provenance == 'supplied' and (s6_dir is not None or s7_s8_dir is not None):
+        raise ValueError('S6-S8 have no supplied version; the supplied tables take no S6-S8 directories')
     out_dir = Path(output_dir)
     for protected in (root / 'paper_tables' / 'authored', root / 'paper_figures' / 'data'):
         if _is_inside(out_dir, protected):
@@ -391,16 +524,20 @@ def run(
                                                          compare_to_manuscript=provenance == 'supplied')
     all_tables = {**authored_tables, **calc_tables}
     validate_inventory_dimensions(inventory, all_tables)
+    if provenance == 'computed':
+        sector_inputs, sector_manifests, sector_frames = verify_sector_table_dirs(s6_dir, s7_s8_dir, PROVENANCE_TARGETS['computed'])
+        sector_tables, other_taxes_pct = compute_sector_tables(sector_frames)
+        all_tables.update(sector_tables)
 
     titles = {
-        'si_table_1_1': ('SI Table 1.1. Scenario configuration',
+        'si_table_1_1': ('SI Table S1. Scenario configuration',
                          'Authored specification table transcribed verbatim from si_20261104q.docx (not recalculated).'),
-        'si_table_1_2': ('SI Table 1.2. Differences between this study and Johnson et al. (2023)',
+        'si_table_1_2': ('SI Table S2. Differences between this study and Johnson et al. (2023)',
                          'Authored comparison table transcribed from si_20261104q.docx; 3.8% amplification cross-checked against fig2_gdp_decomposition.csv.'),
-        'si_table_2_1': ('SI Table 2.1. Overview of the dependency pathways applied',
+        'si_table_2_1': ('SI Table S3. Overview of the dependency pathways applied',
                          'Authored specification table transcribed from si_20261104q.docx (inline draft query omitted from cell).'),
-        'si_table_5_1': ('SI Table 5.1. Potential users of the results and what they can do with them',
-                         'Authored summary table transcribed verbatim from si_20261104q.docx.'),
+        'si_table_5_1': ('SI Table S4. Potential users of the results and what they can do with them',
+                         'Authored summary table transcribed from si_20261104q.docx; cross-references use the submitted SI numbering.'),
         'calc_table_global_gdp_2050': ('Calculated Summary Table 1. Global 2050 GDP effects, amplification, and 1.4% discounted losses (supplied: unstressed clean arm)',
                                        'Computed from fig2_gdp_decomposition.csv and si_s4_3_quick_sensitivity.csv.'),
         'calc_table_regional_income_2050': ('Calculated Summary Table 2. Regional and income-group 2050 GDP gaps (supplied: unstressed clean arm)',
@@ -409,6 +546,25 @@ def run(
                                            'Computed from si_s4_3_quick_sensitivity.csv and si_s4_4_s4_5_regional_aggregation_timeseries.csv.'),
     }
     if provenance == 'computed':
+        titles.update({
+        'calc_table_si_s6_sector_shares_2023': (
+            'SI Table S6. Sector factor payments and production tax as shares of world GDP, 2023 (computed by this project)',
+            'Factor payments are the COST endowment payments at purchaser\'s prices (factor-use taxes included); the '
+            'second share adds the production tax. Denominator: world GDP, expenditure side. The factor-payments-plus-'
+            f'production-tax shares leave a remainder of {other_taxes_pct}% of world GDP: the other indirect taxes, not '
+            'attributed to sectors. The factor-only shares also exclude the production tax. Full detail in si_s6_*.csv.'),
+        'calc_table_si_s7_world_sectors_2050': (
+            'SI Table S7. World sector output and exports in 2050, percent change vs baseline (computed by this project)',
+            'Activity output (qo) at 2023 output values and exports (qxw) at 2023 FOB values, compounded year on year '
+            'and summed over the 50 regions; Current Policies and ES20 against the baseline. Regional detail in '
+            'si_s7_sector_output_exports_2050.csv.'),
+        'calc_table_si_s8_expenditure_2050': (
+            'SI Table S8. World GDP expenditure components in 2050, percent change vs baseline (computed by this project)',
+            'Household (qp), investment (qinv), government (qg), total exports, imports (qmwreg) and GDP (qgdp), each '
+            'at 2023 values. Total exports add the separately reconstructed levels of non-margin exports (qfobxw) and '
+            'international margins (qstxw), then take the change of that sum; percentage changes are not added. Chain-linked component changes are not additive '
+            'contributions to the GDP change. Regional detail in si_s8_expenditure_components_2050.csv.'),
+        })
         titles = {tid: (title.replace('(supplied: unstressed clean arm)', '(computed by this project: ES stress in both arms)'), note)
                   for tid, (title, note) in titles.items()}
 
@@ -426,8 +582,10 @@ def run(
         outputs[f'{tid}.md'] = hashlib.sha256(md_bytes).hexdigest()
 
     verified_inputs = {**bundled_inputs, **{f'regenerated:{k}': v for k, v in regenerated_inputs.items()}}
+    if provenance == 'computed':
+        verified_inputs.update({f'sector:{k}': v for k, v in sector_inputs.items()})
     manifest = {
-        'target': ('retained_stress_clean_arm tables: 3 calculated summary tables computed by this project'
+        'target': ('retained_stress_clean_arm tables: 3 calculated summary tables and SI Tables S6-S8 computed by this project'
                    if provenance == 'computed' else
                    'unstressed_clean_arm tables, supplied (manuscript_20261104q.docx: 0 tables; si_20261104q.docx: 4 authored tables + 3 calculated summary tables)'),
         'provenance': provenance,
@@ -446,6 +604,10 @@ def run(
         'checks': {**authored_checks, **calc_checks},
         'main_manuscript_tables': 0,
     }
+    if provenance == 'computed':
+        manifest['sector_table_dirs'] = {'paper_s6_tables': str(Path(s6_dir).resolve()), 'paper_s7_s8_tables': str(Path(s7_s8_dir).resolve())}
+        manifest['sector_table_manifests_sha256'] = sector_manifests
+        manifest['sector_table_inputs'] = sector_inputs
     manifest_bytes = (json.dumps(manifest, indent=1) + '\n').encode('utf-8')
     manifest_path = out_dir / 'manifest.json'
 

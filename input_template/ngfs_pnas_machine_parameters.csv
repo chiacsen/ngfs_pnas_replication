@@ -1,3 +1,6 @@
 ﻿key,value
 stack_root,
 base_data_dir,
+gtap_extraction_cache_dir,
+input_bucket_name,
+data_credentials_path,
